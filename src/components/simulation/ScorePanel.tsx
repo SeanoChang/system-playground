@@ -1,11 +1,10 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { useSimulationStore } from "@/store/simulation-store";
 
 const SCENARIO_SUGGESTIONS: Record<string, string> = {
   traffic_spike: "Add more server replicas or increase throughput per instance to handle the spike",
-  node_failure: "Add redundancy — read replicas for databases, sentinel for Redis, or multiple instances",
+  node_failure: "Add redundancy -- read replicas for databases, sentinel for Redis, or multiple instances",
   cache_stampede: "Enable cache sentinel/HA and consider TTL jitter to prevent simultaneous expiration",
   network_partition: "Add redundant paths between components so traffic can reroute during partitions",
 };
@@ -26,60 +25,50 @@ export function ScorePanel({ onShowBrief }: ScorePanelProps) {
 
   const scoreColor =
     percentage >= 80
-      ? "var(--accent-green)"
+      ? "var(--status-healthy)"
       : percentage >= 50
-      ? "var(--accent-orange)"
-      : "var(--accent-red)";
+      ? "var(--status-warning)"
+      : "var(--status-error)";
 
   const hasIssues = result.structuralIssues.length > 0;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25, ease: "easeOut" }}
-      className="w-[260px] flex-shrink-0 overflow-y-auto flex flex-col"
+    <div
+      className="w-[248px] flex-shrink-0 overflow-y-auto flex flex-col"
       style={{
-        background: "var(--bg-secondary)",
+        background: "var(--bg-surface)",
         borderLeft: "1px solid var(--border-default)",
       }}
     >
-      {/* ── Back to Brief ─────────────────────────────── */}
+      {/* Back to Brief */}
       {onShowBrief && (
-        <div className="px-4 py-2 border-b border-[var(--border-subtle)]">
+        <div className="px-3 py-1.5 border-b border-[var(--border-subtle)]">
           <button
             onClick={onShowBrief}
-            className="text-[12px] font-medium transition-opacity hover:opacity-80"
-            style={{ color: "var(--accent-blue)" }}
+            className="text-[11px] text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] transition-colors"
           >
-            &larr; Challenge Brief
+            &larr; Brief
           </button>
         </div>
       )}
 
-      {/* ── Score Header ─────────────────────────────── */}
-      <div className="px-4 py-3 border-b border-[var(--border-subtle)]">
-        <div
-          className="text-[10px] uppercase tracking-wider mb-2"
-          style={{ color: "var(--text-tertiary)" }}
-        >
+      {/* Score Header */}
+      <div className="px-3 py-2.5 border-b border-[var(--border-subtle)]">
+        <div className="text-[9px] uppercase tracking-wider mb-1.5 text-[var(--text-disabled)] font-semibold">
           Score
         </div>
         <div className="flex items-baseline gap-1.5">
           <span
-            className="text-[28px] font-bold leading-none tabular-nums"
+            className="text-[24px] font-bold leading-none tabular-nums font-mono"
             style={{ color: scoreColor }}
           >
             {result.totalScore}
           </span>
-          <span
-            className="text-[14px] font-medium"
-            style={{ color: "var(--text-tertiary)" }}
-          >
+          <span className="text-[12px] font-mono text-[var(--text-disabled)]">
             / {result.maxScore}
           </span>
           <span
-            className="ml-auto text-[12px] font-semibold tabular-nums"
+            className="ml-auto text-[11px] font-semibold tabular-nums font-mono"
             style={{ color: scoreColor }}
           >
             {percentage}%
@@ -87,34 +76,28 @@ export function ScorePanel({ onShowBrief }: ScorePanelProps) {
         </div>
       </div>
 
-      {/* ── Structural Issues ─────────────────────────── */}
+      {/* Structural Issues */}
       {hasIssues && (
-        <div className="px-4 py-3 border-b border-[var(--border-subtle)]">
-          <div
-            className="text-[10px] uppercase tracking-wider mb-2"
-            style={{ color: "var(--text-tertiary)" }}
-          >
+        <div className="px-3 py-2.5 border-b border-[var(--border-subtle)]">
+          <div className="text-[9px] uppercase tracking-wider mb-1.5 text-[var(--text-disabled)] font-semibold">
             Issues
           </div>
-          <ul className="flex flex-col gap-1.5">
+          <ul className="flex flex-col gap-1">
             {result.structuralIssues.map((issue, i) => {
               const isError = issue.severity === "error";
               const iconColor = isError
-                ? "var(--accent-red)"
-                : "var(--accent-orange)";
-              const icon = isError ? "✕" : "!";
+                ? "var(--status-error)"
+                : "var(--status-warning)";
+              const icon = isError ? "\u2715" : "!";
               return (
                 <li key={i} className="flex items-start gap-1.5">
                   <span
-                    className="flex-shrink-0 text-[11px] font-bold leading-[1.4]"
+                    className="flex-shrink-0 text-[10px] font-bold leading-[1.4]"
                     style={{ color: iconColor }}
                   >
                     {icon}
                   </span>
-                  <span
-                    className="text-[11px] leading-[1.4]"
-                    style={{ color: "var(--text-secondary)" }}
-                  >
+                  <span className="text-[10px] leading-[1.4] text-[var(--text-secondary)]">
                     {issue.message}
                   </span>
                 </li>
@@ -124,46 +107,34 @@ export function ScorePanel({ onShowBrief }: ScorePanelProps) {
         </div>
       )}
 
-      {/* ── Scenario Results ──────────────────────────── */}
-      <div className="px-4 py-3 border-b border-[var(--border-subtle)]">
-        <div
-          className="text-[10px] uppercase tracking-wider mb-2"
-          style={{ color: "var(--text-tertiary)" }}
-        >
+      {/* Scenario Results */}
+      <div className="px-3 py-2.5 border-b border-[var(--border-subtle)]">
+        <div className="text-[9px] uppercase tracking-wider mb-1.5 text-[var(--text-disabled)] font-semibold">
           Scenarios
         </div>
-        <ul className="flex flex-col gap-2">
+        <ul className="flex flex-col gap-1.5">
           {result.scenarioResults.map((sr, i) => {
             const passColor = sr.passed
-              ? "var(--accent-green)"
-              : "var(--accent-red)";
-            const passIcon = sr.passed ? "✓" : "✕";
+              ? "var(--status-healthy)"
+              : "var(--status-error)";
+            const passIcon = sr.passed ? "\u2713" : "\u2715";
             return (
               <li key={i} className="flex items-start gap-1.5">
                 <span
-                  className="flex-shrink-0 text-[11px] font-bold leading-[1.5]"
+                  className="flex-shrink-0 text-[10px] font-bold leading-[1.5]"
                   style={{ color: passColor }}
                 >
                   {passIcon}
                 </span>
                 <div className="flex flex-col min-w-0">
-                  <span
-                    className="text-[11px] font-semibold leading-[1.4] truncate"
-                    style={{ color: "var(--text-primary)" }}
-                  >
+                  <span className="text-[10px] font-medium leading-[1.4] truncate text-[var(--text-primary)]">
                     {sr.scenario.description}
                   </span>
-                  <span
-                    className="text-[10px] leading-[1.4] pl-1"
-                    style={{ color: "var(--text-tertiary)" }}
-                  >
+                  <span className="text-[10px] leading-[1.4] text-[var(--text-disabled)]">
                     {sr.description}
                   </span>
                   {!sr.passed && SCENARIO_SUGGESTIONS[sr.scenario.type] && (
-                    <span
-                      className="text-[10px] leading-[1.4] pl-2 mt-0.5 italic"
-                      style={{ color: "var(--accent-blue)" }}
-                    >
+                    <span className="text-[10px] leading-[1.4] pl-1 mt-0.5 italic text-[var(--text-tertiary)]">
                       Tip: {SCENARIO_SUGGESTIONS[sr.scenario.type]}
                     </span>
                   )}
@@ -174,38 +145,29 @@ export function ScorePanel({ onShowBrief }: ScorePanelProps) {
         </ul>
       </div>
 
-      {/* ── Rubric Breakdown ──────────────────────────── */}
-      <div className="px-4 py-3">
-        <div
-          className="text-[10px] uppercase tracking-wider mb-2"
-          style={{ color: "var(--text-tertiary)" }}
-        >
+      {/* Rubric Breakdown */}
+      <div className="px-3 py-2.5">
+        <div className="text-[9px] uppercase tracking-wider mb-1.5 text-[var(--text-disabled)] font-semibold">
           Rubric
         </div>
-        <ul className="flex flex-col gap-1.5">
+        <ul className="flex flex-col gap-1">
           {result.rubricResults.map((rr, i) => {
             const passColor = rr.passed
-              ? "var(--accent-green)"
-              : "var(--accent-red)";
-            const passIcon = rr.passed ? "✓" : "✕";
+              ? "var(--status-healthy)"
+              : "var(--status-error)";
+            const passIcon = rr.passed ? "\u2713" : "\u2715";
             return (
               <li key={i} className="flex items-start gap-1.5">
                 <span
-                  className="flex-shrink-0 text-[11px] font-bold leading-[1.4]"
+                  className="flex-shrink-0 text-[10px] font-bold leading-[1.4]"
                   style={{ color: passColor }}
                 >
                   {passIcon}
                 </span>
-                <span
-                  className="flex-1 text-[11px] leading-[1.4]"
-                  style={{ color: "var(--text-secondary)" }}
-                >
+                <span className="flex-1 text-[10px] leading-[1.4] text-[var(--text-secondary)]">
                   {rr.item.description}
                 </span>
-                <span
-                  className="flex-shrink-0 text-[11px] font-mono ml-2 leading-[1.4]"
-                  style={{ color: "var(--text-tertiary)" }}
-                >
+                <span className="flex-shrink-0 text-[10px] font-mono ml-1 leading-[1.4] text-[var(--text-disabled)] tabular-nums">
                   {rr.earnedPoints}/{rr.item.points}
                 </span>
               </li>
@@ -213,7 +175,7 @@ export function ScorePanel({ onShowBrief }: ScorePanelProps) {
           })}
         </ul>
       </div>
-    </motion.div>
+    </div>
   );
 }
 

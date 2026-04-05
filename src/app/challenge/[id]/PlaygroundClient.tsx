@@ -16,10 +16,10 @@ interface Props {
   challenge: Challenge;
 }
 
-const DIFFICULTY_COLORS: Record<string, { text: string; bg: string }> = {
-  easy: { text: "var(--accent-green)", bg: "var(--accent-green-dim)" },
-  medium: { text: "var(--accent-orange)", bg: "var(--accent-orange-dim)" },
-  hard: { text: "var(--accent-red)", bg: "var(--accent-red-dim)" },
+const DIFFICULTY_WEIGHT: Record<string, string> = {
+  easy: "font-normal",
+  medium: "font-semibold",
+  hard: "font-bold",
 };
 
 export function PlaygroundClient({ challenge }: Props) {
@@ -41,45 +41,40 @@ export function PlaygroundClient({ challenge }: Props) {
     if (showResults) setViewBrief(false);
   }, [showResults]);
 
-  const diffColors = DIFFICULTY_COLORS[challenge.difficulty] ?? DIFFICULTY_COLORS.easy;
+  const weight = DIFFICULTY_WEIGHT[challenge.difficulty] ?? "font-normal";
 
   return (
     <ReactFlowProvider>
       <div
         className="flex flex-col h-screen overflow-hidden"
-        style={{ background: "var(--bg-primary)" }}
+        style={{ background: "var(--bg-canvas)" }}
       >
         {/* Top bar */}
         <header
-          className="h-12 flex items-center gap-3 px-4 flex-shrink-0"
+          className="h-10 flex items-center gap-3 px-4 flex-shrink-0"
           style={{
-            background: "var(--bg-secondary)",
+            background: "var(--bg-surface)",
             borderBottom: "1px solid var(--border-default)",
           }}
         >
           <Link
             href="/"
-            className="text-[13px] transition-colors hover:text-[var(--text-primary)]"
-            style={{ color: "var(--text-tertiary)" }}
+            className="text-[11px] transition-colors hover:text-[var(--text-secondary)] text-[var(--text-disabled)]"
           >
-            ← Back
+            &larr; Back
           </Link>
 
           <div
-            className="w-px h-5 flex-shrink-0"
+            className="w-px h-4 flex-shrink-0"
             style={{ background: "var(--border-default)" }}
           />
 
-          <h1
-            className="text-[14px] font-semibold truncate"
-            style={{ color: "var(--text-primary)" }}
-          >
+          <h1 className="text-[12px] font-medium truncate text-[var(--text-primary)]">
             {challenge.title}
           </h1>
 
           <span
-            className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded flex-shrink-0"
-            style={{ color: diffColors.text, backgroundColor: diffColors.bg }}
+            className={`text-[10px] ${weight} flex-shrink-0 text-[var(--text-tertiary)]`}
           >
             {challenge.difficulty}
           </span>
@@ -92,20 +87,7 @@ export function PlaygroundClient({ challenge }: Props) {
                 resetSimulation();
                 loadSolution(solution);
               }}
-              className="text-[12px] px-3 py-1.5 rounded transition-colors"
-              style={{
-                color: "var(--text-secondary)",
-                background: "var(--bg-tertiary)",
-                border: "1px solid var(--border-default)",
-              }}
-              onMouseEnter={(e) => {
-                (e.currentTarget as HTMLButtonElement).style.color = "var(--text-primary)";
-                (e.currentTarget as HTMLButtonElement).style.borderColor = "var(--border-hover)";
-              }}
-              onMouseLeave={(e) => {
-                (e.currentTarget as HTMLButtonElement).style.color = "var(--text-secondary)";
-                (e.currentTarget as HTMLButtonElement).style.borderColor = "var(--border-default)";
-              }}
+              className="text-[11px] px-2.5 py-1 rounded-[3px] transition-colors text-[var(--text-tertiary)] bg-[var(--bg-raised)] border border-[var(--border-default)] hover:text-[var(--text-secondary)] hover:border-[var(--border-strong)]"
             >
               Show Solution
             </button>
@@ -124,7 +106,7 @@ export function PlaygroundClient({ challenge }: Props) {
 
           <div
             className="flex flex-col overflow-y-auto"
-            style={{ background: "var(--bg-primary)" }}
+            style={{ background: "var(--bg-canvas)" }}
           >
             {showResults && !viewBrief ? (
               <ScorePanel onShowBrief={handleShowBrief} />

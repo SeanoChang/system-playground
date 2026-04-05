@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback } from "react";
-import { motion } from "framer-motion";
 import { usePlaygroundStore } from "@/store/playground-store";
 import { useSimulationStore } from "@/store/simulation-store";
 import { compile } from "@/engine/compiler";
@@ -34,27 +33,23 @@ export function CompileButton() {
   const label = isDone ? "Reset" : isCompiling ? "Compiling..." : "Compile & Run";
 
   return (
-    <motion.button
+    <button
       onClick={handleClick}
       disabled={isDisabled || isCompiling}
-      whileHover={isDisabled || isCompiling ? {} : { scale: 1.03 }}
-      whileTap={isDisabled || isCompiling ? {} : { scale: 0.97 }}
-      className="flex items-center gap-2 px-4 py-1.5 rounded-md text-[13px] font-semibold text-white transition-opacity disabled:opacity-40 disabled:cursor-not-allowed"
+      className="flex items-center gap-1.5 px-3 py-1 rounded-[3px] text-[12px] font-medium transition-opacity disabled:opacity-40 disabled:cursor-not-allowed hover:opacity-90"
       style={{
-        background: isDone
-          ? "var(--bg-tertiary)"
-          : "linear-gradient(135deg, #4d90fe, #af82ff)",
-        border: isDone ? "1px solid var(--border-default)" : "none",
-        color: isDone ? "var(--text-primary)" : "white",
+        background: isDone ? "var(--bg-raised)" : "var(--accent)",
+        border: isDone ? "1px solid var(--border-default)" : "1px solid transparent",
+        color: isDone ? "var(--text-secondary)" : "white",
       }}
     >
       {isCompiling && (
         <span
-          className="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin"
+          className="w-3 h-3 rounded-full border-[1.5px] border-white border-t-transparent animate-spin"
           aria-hidden
         />
       )}
       {label}
-    </motion.button>
+    </button>
   );
 }

@@ -15,56 +15,54 @@ function formatNumber(n: number): string {
 }
 
 function parseRatio(ratio: string): string {
-  // e.g. "100:1" → "100:1 read/write"
   return `${ratio} read/write`;
 }
 
-const DIFFICULTY_COLORS: Record<string, { text: string; bg: string }> = {
-  easy: { text: "var(--accent-green)", bg: "var(--accent-green-dim)" },
-  medium: { text: "var(--accent-orange)", bg: "var(--accent-orange-dim)" },
-  hard: { text: "var(--accent-red)", bg: "var(--accent-red-dim)" },
+const DIFFICULTY_WEIGHT: Record<string, string> = {
+  easy: "font-normal",
+  medium: "font-semibold",
+  hard: "font-bold",
 };
 
 export function ChallengeBrief({ challenge }: Props) {
-  const diffColors = DIFFICULTY_COLORS[challenge.difficulty] ?? DIFFICULTY_COLORS.easy;
+  const weight = DIFFICULTY_WEIGHT[challenge.difficulty] ?? "font-normal";
   const [visibleHints, setVisibleHints] = useState(1);
 
   return (
     <aside
-      className="w-[260px] flex-shrink-0 overflow-y-auto flex flex-col"
+      className="w-[248px] flex-shrink-0 overflow-y-auto flex flex-col"
       style={{
-        background: "var(--bg-secondary)",
+        background: "var(--bg-surface)",
         borderLeft: "1px solid var(--border-default)",
       }}
     >
       {/* Title + difficulty */}
       <div
-        className="px-4 py-3"
+        className="px-3 py-2.5"
         style={{ borderBottom: "1px solid var(--border-subtle)" }}
       >
         <div className="flex items-start justify-between gap-2 mb-1">
-          <h2 className="text-[14px] font-semibold" style={{ color: "var(--text-primary)" }}>
+          <h2 className="text-[12px] font-semibold text-[var(--text-primary)]">
             {challenge.title}
           </h2>
           <span
-            className="text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded flex-shrink-0"
-            style={{ color: diffColors.text, backgroundColor: diffColors.bg }}
+            className={`text-[10px] ${weight} flex-shrink-0 text-[var(--text-secondary)]`}
           >
             {challenge.difficulty}
           </span>
         </div>
-        <p className="text-[12px] leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+        <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
           {challenge.description}
         </p>
       </div>
 
       {/* Constraints */}
       <div
-        className="px-4 py-3"
+        className="px-3 py-2.5"
         style={{ borderBottom: "1px solid var(--border-subtle)" }}
       >
-        <SectionHeader label="Constraints" color="var(--accent-blue)" />
-        <div className="flex flex-col gap-1.5 mt-2">
+        <SectionHeader label="Constraints" />
+        <div className="flex flex-col gap-1 mt-1.5">
           <ConstraintRow label="DAU" value={formatNumber(challenge.constraints.dailyActiveUsers)} />
           <ConstraintRow label="R/W Ratio" value={parseRatio(challenge.constraints.readWriteRatio)} />
           <ConstraintRow label="P99 Latency" value={`${challenge.constraints.latencyP99}ms`} />
@@ -75,20 +73,17 @@ export function ChallengeBrief({ challenge }: Props) {
       {/* Scenarios */}
       {challenge.scenarios.length > 0 && (
         <div
-          className="px-4 py-3"
+          className="px-3 py-2.5"
           style={{ borderBottom: "1px solid var(--border-subtle)" }}
         >
-          <SectionHeader label="Scenarios" color="var(--accent-orange)" />
-          <ul className="flex flex-col gap-1.5 mt-2">
+          <SectionHeader label="Scenarios" />
+          <ul className="flex flex-col gap-1 mt-1.5">
             {challenge.scenarios.map((scenario, i) => (
               <li key={i} className="flex items-start gap-1.5">
-                <span
-                  className="text-[11px] font-bold flex-shrink-0 mt-0.5"
-                  style={{ color: "var(--accent-red)" }}
-                >
-                  !
+                <span className="text-[10px] font-mono flex-shrink-0 mt-0.5 text-[var(--text-disabled)]">
+                  {i + 1}.
                 </span>
-                <span className="text-[12px] leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                <span className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
                   {scenario.description}
                 </span>
               </li>
@@ -99,18 +94,15 @@ export function ChallengeBrief({ challenge }: Props) {
 
       {/* Hints */}
       {challenge.hints.length > 0 && (
-        <div className="px-4 py-3">
-          <SectionHeader label="Hints" color="var(--accent-purple)" />
-          <ul className="flex flex-col gap-1.5 mt-2">
+        <div className="px-3 py-2.5">
+          <SectionHeader label="Hints" />
+          <ul className="flex flex-col gap-1 mt-1.5">
             {challenge.hints.slice(0, visibleHints).map((hint, i) => (
               <li key={i} className="flex items-start gap-1.5">
-                <span
-                  className="text-[11px] font-bold flex-shrink-0 mt-0.5"
-                  style={{ color: "var(--accent-blue)" }}
-                >
-                  ?
+                <span className="text-[10px] flex-shrink-0 mt-0.5 text-[var(--text-disabled)]">
+                  {"\u2022"}
                 </span>
-                <span className="text-[12px] leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+                <span className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
                   {hint}
                 </span>
               </li>
@@ -119,8 +111,7 @@ export function ChallengeBrief({ challenge }: Props) {
           {visibleHints < challenge.hints.length && (
             <button
               onClick={() => setVisibleHints((v) => v + 1)}
-              className="mt-2 text-[11px] font-medium transition-opacity hover:opacity-80"
-              style={{ color: "var(--accent-blue)" }}
+              className="mt-2 text-[11px] text-[var(--text-secondary)] hover:underline transition-colors"
             >
               Show next hint
             </button>
@@ -131,12 +122,9 @@ export function ChallengeBrief({ challenge }: Props) {
   );
 }
 
-function SectionHeader({ label, color }: { label: string; color: string }) {
+function SectionHeader({ label }: { label: string }) {
   return (
-    <div
-      className="text-[10px] font-semibold uppercase tracking-wider pb-1"
-      style={{ color, borderBottom: `1px solid ${color}30` }}
-    >
+    <div className="text-[9px] font-semibold uppercase tracking-wider pb-0.5 text-[var(--text-disabled)] border-b border-[var(--border-subtle)]">
       {label}
     </div>
   );
@@ -145,10 +133,10 @@ function SectionHeader({ label, color }: { label: string; color: string }) {
 function ConstraintRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-2">
-      <span className="text-[11px]" style={{ color: "var(--text-tertiary)" }}>
+      <span className="text-[10px] text-[var(--text-tertiary)]">
         {label}
       </span>
-      <span className="text-[12px] font-mono tabular-nums" style={{ color: "var(--text-primary)" }}>
+      <span className="text-[11px] font-mono tabular-nums text-[var(--text-primary)]">
         {value}
       </span>
     </div>
