@@ -56,7 +56,7 @@ export interface ComponentDefinition {
 }
 
 // ─── Node Instance (runtime) ──────────────────────────
-export interface ComponentNodeData {
+export interface ComponentNodeData extends Record<string, unknown> {
   typeId: ComponentTypeId;
   label: string;
   config: Record<string, number | string | boolean>;
