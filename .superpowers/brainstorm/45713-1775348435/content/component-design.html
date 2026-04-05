@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Component Node Design</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #1e1e1e;
+    color: #e0e0e0;
+    font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+    padding: 40px;
+    line-height: 1.5;
+  }
+
+  h2 { color: #fff; font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+  .subtitle { color: #888; font-size: 14px; margin-bottom: 32px; }
+  h3 { color: #ccc; font-size: 14px; font-weight: 500; margin-bottom: 16px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  .section { margin-bottom: 48px; }
+
+  /* Canvas mockup */
+  .canvas-bg {
+    background: #2c2c2c;
+    border: 1px solid #3a3a3a;
+    border-radius: 8px;
+    padding: 32px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .canvas-bg::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image:
+      radial-gradient(circle, #3a3a3a 1px, transparent 1px);
+    background-size: 20px 20px;
+    opacity: 0.5;
+  }
+
+  /* Component Node */
+  .node {
+    background: #2c2c2c;
+    border: 1px solid #444;
+    border-radius: 8px;
+    width: 260px;
+    position: relative;
+    z-index: 1;
+    font-size: 13px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .node:hover { border-color: #666; }
+  .node.selected { border-color: #4d90fe; box-shadow: 0 0 0 2px rgba(77,144,254,0.25); }
+
+  .node-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid #3a3a3a;
+    cursor: pointer;
+    user-select: none;
+  }
+  .node-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .node-title { font-weight: 500; color: #e0e0e0; flex: 1; }
+  .node-badge {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #3a3a3a;
+    color: #999;
+    font-weight: 500;
+  }
+  .node-chevron { color: #666; font-size: 12px; transition: transform 0.2s; }
+  .node.expanded .node-chevron { transform: rotate(90deg); }
+
+  /* Collapsed summary */
+  .node-summary {
+    padding: 8px 12px;
+    color: #777;
+    font-size: 11px;
+    display: flex;
+    gap: 12px;
+  }
+  .node-summary span { display: flex; align-items: center; gap: 4px; }
+
+  /* Expanded detail */
+  .node-detail { display: none; }
+  .node.expanded .node-detail { display: block; }
+  .node.expanded .node-summary { display: none; }
+
+  .detail-section {
+    padding: 8px 12px;
+    border-bottom: 1px solid #333;
+  }
+  .detail-section:last-child { border-bottom: none; }
+  .detail-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #666;
+    margin-bottom: 4px;
+  }
+  .detail-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 3px 0;
+    color: #bbb;
+    font-size: 12px;
+  }
+  .detail-value {
+    color: #e0e0e0;
+    font-weight: 500;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    font-size: 11px;
+  }
+
+  /* Mini slider / stepper mockup */
+  .stepper {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .stepper-btn {
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    background: #3a3a3a;
+    border: 1px solid #555;
+    color: #aaa;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .stepper-val {
+    font-family: 'SF Mono', monospace;
+    font-size: 12px;
+    color: #e0e0e0;
+    min-width: 20px;
+    text-align: center;
+  }
+
+  /* Toggle */
+  .toggle-track {
+    width: 28px;
+    height: 16px;
+    border-radius: 8px;
+    background: #3a3a3a;
+    position: relative;
+    cursor: pointer;
+  }
+  .toggle-track.on { background: #4d90fe; }
+  .toggle-knob {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #ccc;
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    transition: left 0.15s;
+  }
+  .toggle-track.on .toggle-knob { left: 14px; background: #fff; }
+
+  /* Connection ports */
+  .port {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #555;
+    border: 1.5px solid #777;
+    position: absolute;
+  }
+  .port.in { left: -4px; top: 50%; transform: translateY(-50%); }
+  .port.out { right: -4px; top: 50%; transform: translateY(-50%); }
+  .port:hover { background: #4d90fe; border-color: #4d90fe; }
+
+  /* Color accents per component type */
+  .accent-blue .node-icon { background: rgba(77,144,254,0.15); color: #4d90fe; }
+  .accent-green .node-icon { background: rgba(52,199,89,0.15); color: #34c759; }
+  .accent-orange .node-icon { background: rgba(255,159,10,0.15); color: #ff9f0a; }
+  .accent-purple .node-icon { background: rgba(175,130,255,0.15); color: #af82ff; }
+  .accent-red .node-icon { background: rgba(255,69,58,0.15); color: #ff453a; }
+
+  /* Layout helpers */
+  .nodes-row {
+    display: flex;
+    gap: 24px;
+    flex-wrap: wrap;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Color palette display */
+  .palette {
+    display: flex;
+    gap: 12px;
+    margin-top: 8px;
+  }
+  .swatch {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    background: #2c2c2c;
+    border: 1px solid #3a3a3a;
+    border-radius: 6px;
+  }
+  .swatch-color {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+  }
+  .swatch-label { font-size: 11px; color: #999; }
+  .swatch-hex { font-size: 11px; color: #666; font-family: monospace; }
+
+  /* Status indicators for compile */
+  .status-dot {
+    width: 6px; height: 6px; border-radius: 50%; display: inline-block;
+  }
+  .status-healthy { background: #34c759; box-shadow: 0 0 6px rgba(52,199,89,0.5); }
+  .status-warning { background: #ff9f0a; box-shadow: 0 0 6px rgba(255,159,10,0.5); }
+  .status-failing { background: #ff453a; box-shadow: 0 0 6px rgba(255,69,58,0.5); }
+</style>
+</head>
+<body>
+
+<h2>Component Node Design</h2>
+<p class="subtitle">Figma-like minimalist nodes with collapsible detail panels</p>
+
+<!-- Color Palette -->
+<div class="section">
+  <h3>Color System (5 accents only)</h3>
+  <div class="palette">
+    <div class="swatch">
+      <div class="swatch-color" style="background:#4d90fe;"></div>
+      <span class="swatch-label">Network</span>
+      <span class="swatch-hex">#4d90fe</span>
+    </div>
+    <div class="swatch">
+      <div class="swatch-color" style="background:#34c759;"></div>
+      <span class="swatch-label">Compute</span>
+      <span class="swatch-hex">#34c759</span>
+    </div>
+    <div class="swatch">
+      <div class="swatch-color" style="background:#ff9f0a;"></div>
+      <span class="swatch-label">Storage</span>
+      <span class="swatch-hex">#ff9f0a</span>
+    </div>
+    <div class="swatch">
+      <div class="swatch-color" style="background:#af82ff;"></div>
+      <span class="swatch-label">Messaging</span>
+      <span class="swatch-hex">#af82ff</span>
+    </div>
+    <div class="swatch">
+      <div class="swatch-color" style="background:#ff453a;"></div>
+      <span class="swatch-label">Errors</span>
+      <span class="swatch-hex">#ff453a</span>
+    </div>
+  </div>
+  <p style="color:#666;font-size:12px;margin-top:8px;">Background: #1e1e1e → #2c2c2c → #3a3a3a (three grays only)</p>
+</div>
+
+<!-- Collapsed Nodes -->
+<div class="section">
+  <h3>Collapsed State (default)</h3>
+  <div class="canvas-bg">
+    <div class="nodes-row">
+
+      <div class="node accent-blue">
+        <div class="port in"></div>
+        <div class="port out"></div>
+        <div class="node-header">
+          <div class="node-icon">⚖️</div>
+          <span class="node-title">Load Balancer</span>
+          <span class="node-badge">L7</span>
+          <span class="node-chevron">▶</span>
+        </div>
+        <div class="node-summary">
+          <span>Round Robin</span>
+          <span>•</span>
+          <span>Health: 30s</span>
+        </div>
+      </div>
+
+      <div class="node accent-green">
+        <div class="port in"></div>
+        <div class="port out"></div>
+        <div class="node-header">
+          <div class="node-icon">⬡</div>
+          <span class="node-title">API Server</span>
+          <span class="node-badge">×3</span>
+          <span class="node-chevron">▶</span>
+        </div>
+        <div class="node-summary">
+          <span>Stateless</span>
+          <span>•</span>
+          <span>2K rps each</span>
+        </div>
+      </div>
+
+      <div class="node accent-orange">
+        <div class="port in"></div>
+        <div class="port out"></div>
+        <div class="node-header">
+          <div class="node-icon">◉</div>
+          <span class="node-title">PostgreSQL</span>
+          <span class="node-badge">Primary</span>
+          <span class="node-chevron">▶</span>
+        </div>
+        <div class="node-summary">
+          <span>500GB</span>
+          <span>•</span>
+          <span>2 replicas</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Expanded Node -->
+<div class="section">
+  <h3>Expanded State (click to configure)</h3>
+  <div class="canvas-bg">
+    <div class="nodes-row">
+
+      <div class="node accent-orange expanded selected">
+        <div class="port in"></div>
+        <div class="port out"></div>
+        <div class="node-header">
+          <div class="node-icon">◉</div>
+          <span class="node-title">PostgreSQL</span>
+          <span class="node-badge">Primary</span>
+          <span class="node-chevron">▶</span>
+        </div>
+
+        <div class="node-summary">
+          <span>500GB</span><span>•</span><span>2 replicas</span>
+        </div>
+
+        <div class="node-detail">
+          <div class="detail-section">
+            <div class="detail-label">Scaling</div>
+            <div class="detail-row">
+              <span>Read Replicas</span>
+              <div class="stepper">
+                <div class="stepper-btn">−</div>
+                <span class="stepper-val">2</span>
+                <div class="stepper-btn">+</div>
+              </div>
+            </div>
+            <div class="detail-row">
+              <span>Sharding</span>
+              <div class="toggle-track">
+                <div class="toggle-knob"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="detail-section">
+            <div class="detail-label">Capacity</div>
+            <div class="detail-row">
+              <span>Storage</span>
+              <span class="detail-value">500 GB</span>
+            </div>
+            <div class="detail-row">
+              <span>Max Connections</span>
+              <span class="detail-value">500</span>
+            </div>
+            <div class="detail-row">
+              <span>Write Throughput</span>
+              <span class="detail-value">5K ops/s</span>
+            </div>
+          </div>
+
+          <div class="detail-section">
+            <div class="detail-label">Consistency</div>
+            <div class="detail-row">
+              <span>Replication</span>
+              <span class="detail-value">Async</span>
+            </div>
+            <div class="detail-row">
+              <span>Backup Strategy</span>
+              <span class="detail-value">Daily</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cache expanded -->
+      <div class="node accent-orange expanded">
+        <div class="port in"></div>
+        <div class="port out"></div>
+        <div class="node-header">
+          <div class="node-icon">⚡</div>
+          <span class="node-title">Redis Cache</span>
+          <span class="node-badge">Cluster</span>
+          <span class="node-chevron">▶</span>
+        </div>
+
+        <div class="node-summary">
+          <span>LRU</span><span>•</span><span>10GB</span>
+        </div>
+
+        <div class="node-detail">
+          <div class="detail-section">
+            <div class="detail-label">Eviction</div>
+            <div class="detail-row">
+              <span>Policy</span>
+              <span class="detail-value">LRU</span>
+            </div>
+            <div class="detail-row">
+              <span>TTL Default</span>
+              <span class="detail-value">3600s</span>
+            </div>
+          </div>
+
+          <div class="detail-section">
+            <div class="detail-label">Capacity</div>
+            <div class="detail-row">
+              <span>Memory</span>
+              <span class="detail-value">10 GB</span>
+            </div>
+            <div class="detail-row">
+              <span>Max Keys</span>
+              <span class="detail-value">10M</span>
+            </div>
+            <div class="detail-row">
+              <span>Read Throughput</span>
+              <span class="detail-value">100K ops/s</span>
+            </div>
+          </div>
+
+          <div class="detail-section">
+            <div class="detail-label">High Availability</div>
+            <div class="detail-row">
+              <span>Sentinel</span>
+              <div class="toggle-track on">
+                <div class="toggle-knob"></div>
+              </div>
+            </div>
+            <div class="detail-row">
+              <span>Persistence</span>
+              <span class="detail-value">AOF</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Compile state -->
+<div class="section">
+  <h3>During Compile (simulation state)</h3>
+  <div class="canvas-bg">
+    <div class="nodes-row">
+
+      <div class="node accent-blue" style="border-color:#34c759;box-shadow:0 0 12px rgba(52,199,89,0.15);">
+        <div class="port in"></div>
+        <div class="port out"></div>
+        <div class="node-header">
+          <div class="node-icon">⚖️</div>
+          <span class="node-title">Load Balancer</span>
+          <span class="status-dot status-healthy" style="margin-left:auto;margin-right:8px;"></span>
+          <span class="node-chevron">▶</span>
+        </div>
+        <div class="node-summary">
+          <span style="color:#34c759;">Handling 50K rps</span>
+          <span>•</span>
+          <span style="color:#34c759;">All backends healthy</span>
+        </div>
+      </div>
+
+      <div class="node accent-green" style="border-color:#ff9f0a;box-shadow:0 0 12px rgba(255,159,10,0.15);">
+        <div class="port in"></div>
+        <div class="port out"></div>
+        <div class="node-header">
+          <div class="node-icon">⬡</div>
+          <span class="node-title">API Server</span>
+          <span class="node-badge" style="background:rgba(255,159,10,0.2);color:#ff9f0a;">×3 ⚠</span>
+          <span class="status-dot status-warning" style="margin-left:auto;margin-right:8px;"></span>
+          <span class="node-chevron">▶</span>
+        </div>
+        <div class="node-summary">
+          <span style="color:#ff9f0a;">Near capacity: 1.8K/2K rps each</span>
+        </div>
+      </div>
+
+      <div class="node accent-orange" style="border-color:#ff453a;box-shadow:0 0 12px rgba(255,69,58,0.15);">
+        <div class="port in"></div>
+        <div class="port out"></div>
+        <div class="node-header">
+          <div class="node-icon">◉</div>
+          <span class="node-title">PostgreSQL</span>
+          <span class="node-badge" style="background:rgba(255,69,58,0.2);color:#ff453a;">SPOF</span>
+          <span class="status-dot status-failing" style="margin-left:auto;margin-right:8px;"></span>
+          <span class="node-chevron">▶</span>
+        </div>
+        <div class="node-summary">
+          <span style="color:#ff453a;">Connections exhausted — single primary, no failover</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+  <p style="color:#666;font-size:12px;margin-top:12px;">Nodes gain subtle colored borders and status dots during simulation. Edges would show animated particles (not mockable in static HTML).</p>
+</div>
+
+</body>
+</html>
