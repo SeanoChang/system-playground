@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { COMPONENT_DEFINITIONS } from "@/data/components";
 import type { ComponentCategory } from "@/engine/types";
+import { SHORTCUT_LABELS } from "./PlaygroundCanvas";
 
 const CATEGORY_LABELS: Record<ComponentCategory, string> = {
   network: "Network",
@@ -50,6 +51,21 @@ export function ComponentPalette() {
         style={{ color: "var(--text-tertiary)", borderBottom: "1px solid var(--border-subtle)" }}
       >
         Components
+      </div>
+
+      {/* Shortcut hints */}
+      <div
+        className="px-3 py-2 text-[10px] leading-relaxed"
+        style={{
+          color: "var(--text-tertiary)",
+          borderBottom: "1px solid var(--border-subtle)",
+          background: "var(--bg-tertiary)",
+        }}
+      >
+        <span style={{ color: "var(--text-secondary)" }}>Shortcuts:</span>{" "}
+        <kbd>1</kbd>-<kbd>0</kbd> add ·{" "}
+        <kbd>C</kbd> chain connect ·{" "}
+        Drop on edge to insert
       </div>
 
       {CATEGORY_ORDER.map((cat) => {
@@ -100,6 +116,17 @@ export function ComponentPalette() {
                     {def.badge}
                   </div>
                 </div>
+                {SHORTCUT_LABELS.get(def.typeId) && (
+                  <span
+                    className="text-[10px] font-mono px-1 py-0.5 rounded flex-shrink-0"
+                    style={{
+                      color: "var(--text-tertiary)",
+                      background: "var(--bg-tertiary)",
+                    }}
+                  >
+                    {SHORTCUT_LABELS.get(def.typeId)}
+                  </span>
+                )}
               </div>
             ))}
           </div>

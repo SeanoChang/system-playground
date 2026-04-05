@@ -10,6 +10,7 @@ import { PlaygroundCanvas } from "@/components/canvas/PlaygroundCanvas";
 import { ChallengeBrief } from "@/components/canvas/ChallengeBrief";
 import { CompileButton } from "@/components/canvas/CompileButton";
 import { ScorePanel } from "@/components/simulation/ScorePanel";
+import { SOLUTIONS } from "@/data/solutions";
 
 interface Props {
   challenge: Challenge;
@@ -22,8 +23,9 @@ const DIFFICULTY_COLORS: Record<string, { text: string; bg: string }> = {
 };
 
 export function PlaygroundClient({ challenge }: Props) {
-  const { reset, setChallengeId } = usePlaygroundStore();
+  const { reset, setChallengeId, loadSolution } = usePlaygroundStore();
   const { resetSimulation, showResults } = useSimulationStore();
+  const solution = SOLUTIONS[challenge.id];
 
   useEffect(() => {
     reset();
@@ -76,6 +78,31 @@ export function PlaygroundClient({ challenge }: Props) {
           </span>
 
           <div className="flex-1" />
+
+          {solution && (
+            <button
+              onClick={() => {
+                resetSimulation();
+                loadSolution(solution);
+              }}
+              className="text-[12px] px-3 py-1.5 rounded transition-colors"
+              style={{
+                color: "var(--text-secondary)",
+                background: "var(--bg-tertiary)",
+                border: "1px solid var(--border-default)",
+              }}
+              onMouseEnter={(e) => {
+                (e.currentTarget as HTMLButtonElement).style.color = "var(--text-primary)";
+                (e.currentTarget as HTMLButtonElement).style.borderColor = "var(--border-hover)";
+              }}
+              onMouseLeave={(e) => {
+                (e.currentTarget as HTMLButtonElement).style.color = "var(--text-secondary)";
+                (e.currentTarget as HTMLButtonElement).style.borderColor = "var(--border-default)";
+              }}
+            >
+              Show Solution
+            </button>
+          )}
 
           <CompileButton />
         </header>
