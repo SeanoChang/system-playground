@@ -1,0 +1,34 @@
+{
+  "id": "chat-system",
+  "title": "Design a Chat System",
+  "description": "Design a real-time messaging system like WhatsApp or Slack. Support 1:1 and group chats, message persistence, and online presence indicators.",
+  "difficulty": "medium",
+  "tags": ["real-time", "websockets", "messaging", "fanout"],
+  "constraints": {
+    "dailyActiveUsers": 50000000,
+    "readWriteRatio": "1:1",
+    "latencyP99": 100,
+    "uptime": 99.99
+  },
+  "scenarios": [
+    { "type": "traffic_spike", "multiplier": 5, "description": "Major event causes 5x message volume spike" },
+    { "type": "node_failure", "target": "message-queue", "description": "Message queue broker goes down" },
+    { "type": "network_partition", "description": "Network split between data centers" }
+  ],
+  "rubric": [
+    { "id": "has_lb", "description": "Load balancer for connection distribution", "points": 10, "rule": "hasNodeType:load-balancer" },
+    { "id": "has_queue", "description": "Message queue for async delivery", "points": 15, "rule": "hasNodeType:message-queue" },
+    { "id": "has_db", "description": "Persistent message storage", "points": 10, "rule": "hasNodeType:postgresql|mongodb" },
+    { "id": "has_cache", "description": "Cache for recent messages and presence", "points": 10, "rule": "hasNodeType:redis-cache" },
+    { "id": "no_spof", "description": "No single point of failure", "points": 20, "rule": "noSPOF" },
+    { "id": "multi_server", "description": "Multiple server instances for WebSocket handling", "points": 10, "rule": "hasMultipleReplicas:api-server" },
+    { "id": "has_worker", "description": "Workers for async processing (notifications, fanout)", "points": 10, "rule": "hasNodeType:worker" },
+    { "id": "queue_before_db", "description": "Queue buffers writes before database", "points": 15, "rule": "hasPath:api-server->message-queue->worker" }
+  ],
+  "hints": [
+    "Chat is write-heavy — every message needs to be stored AND delivered in real-time",
+    "A message queue decouples message ingestion from delivery and storage",
+    "Workers can handle fan-out to group chat members asynchronously",
+    "Redis is great for online presence tracking with TTL-based keys"
+  ]
+}
