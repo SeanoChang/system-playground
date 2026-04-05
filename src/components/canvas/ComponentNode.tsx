@@ -2,37 +2,39 @@
 
 import { memo, useMemo } from "react";
 import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import type { ComponentNodeData, NodeHealth, ConfigField, NumberField, SelectField } from "@/engine/types";
 import { COMPONENT_MAP } from "@/data/components";
 import { usePlaygroundStore } from "@/store/playground-store";
 import { useSimulationStore } from "@/store/simulation-store";
 
-// ─── Color Maps ───────────────────────────────────────
+// ─── Node Labels (2-letter abbreviations) ────────────
 
-const CATEGORY_COLORS: Record<string, { accent: string; dim: string }> = {
-  network: {
-    accent: "var(--accent-blue)",
-    dim: "var(--accent-blue-dim)",
-  },
-  compute: {
-    accent: "var(--accent-green)",
-    dim: "var(--accent-green-dim)",
-  },
-  storage: {
-    accent: "var(--accent-orange)",
-    dim: "var(--accent-orange-dim)",
-  },
-  messaging: {
-    accent: "var(--accent-purple)",
-    dim: "var(--accent-purple-dim)",
-  },
+const NODE_LABELS: Record<string, string> = {
+  "load-balancer": "LB",
+  "api-gateway": "GW",
+  "cdn": "CDN",
+  "api-server": "API",
+  "worker": "WK",
+  "postgresql": "PG",
+  "mongodb": "MG",
+  "redis-cache": "RD",
+  "message-queue": "MQ",
+  "blob-storage": "S3",
 };
 
+// ─── Health Colors (only during compile) ─────────────
+
 const HEALTH_COLORS: Record<NodeHealth, string> = {
-  healthy: "var(--accent-green)",
-  warning: "var(--accent-orange)",
-  failing: "var(--accent-red)",
+  healthy: "var(--status-healthy)",
+  warning: "var(--status-warning)",
+  failing: "var(--status-error)",
+};
+
+const HEALTH_DIM_COLORS: Record<NodeHealth, string> = {
+  healthy: "var(--status-healthy-dim)",
+  warning: "var(--status-warning-dim)",
+  failing: "var(--status-error-dim)",
 };
 
 // ─── NumberStepper ────────────────────────────────────
@@ -64,18 +66,18 @@ function NumberStepper({ field, value, onChange }: NumberStepperProps) {
       <button
         onClick={decrement}
         disabled={value <= field.min}
-        className="w-5 h-5 flex items-center justify-center rounded text-[11px] bg-[var(--bg-tertiary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--border-default)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+        className="w-5 h-5 flex items-center justify-center rounded-[2px] text-[11px] bg-[var(--bg-overlay)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--border-strong)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
       >
-        −
+        -
       </button>
-      <span className="min-w-[40px] text-center text-[12px] text-[var(--text-primary)] tabular-nums">
+      <span className="min-w-[36px] text-center text-[11px] text-[var(--text-primary)] tabular-nums font-mono">
         {value}
         {field.unit ? <span className="text-[var(--text-tertiary)] ml-0.5">{field.unit}</span> : null}
       </span>
       <button
         onClick={increment}
         disabled={value >= field.max}
-        className="w-5 h-5 flex items-center justify-center rounded text-[11px] bg-[var(--bg-tertiary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--border-default)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+        className="w-5 h-5 flex items-center justify-center rounded-[2px] text-[11px] bg-[var(--bg-overlay)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--border-strong)] disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
       >
         +
       </button>
@@ -99,16 +101,16 @@ function Toggle({ value, onChange }: ToggleProps) {
   return (
     <button
       onClick={handleClick}
-      className="relative w-8 h-4 rounded-full transition-colors flex-shrink-0"
+      className="relative w-7 h-3.5 rounded-full transition-colors flex-shrink-0"
       style={{
-        backgroundColor: value ? "var(--accent-green)" : "var(--bg-tertiary)",
-        border: `1px solid ${value ? "var(--accent-green)" : "var(--border-default)"}`,
+        backgroundColor: value ? "var(--accent)" : "var(--bg-overlay)",
+        border: `1px solid ${value ? "var(--accent)" : "var(--border-strong)"}`,
       }}
     >
       <span
-        className="absolute top-0.5 w-3 h-3 rounded-full bg-white transition-transform"
+        className="absolute top-[1px] w-2.5 h-2.5 rounded-full bg-white transition-transform"
         style={{
-          transform: value ? "translateX(16px)" : "translateX(1px)",
+          transform: value ? "translateX(13px)" : "translateX(1px)",
         }}
       />
     </button>
@@ -134,7 +136,7 @@ function Select({ field, value, onChange }: SelectProps) {
       value={value}
       onChange={handleChange}
       onClick={(e) => e.stopPropagation()}
-      className="bg-[var(--bg-tertiary)] border border-[var(--border-default)] rounded px-1.5 py-0.5 text-[11px] text-[var(--text-primary)] cursor-pointer hover:border-[var(--border-hover)] focus:outline-none focus:border-[var(--accent-blue)] transition-colors"
+      className="bg-[var(--bg-overlay)] border border-[var(--border-default)] rounded-[2px] px-1.5 py-0.5 text-[10px] text-[var(--text-primary)] cursor-pointer hover:border-[var(--border-strong)] focus:outline-none focus:border-[var(--accent)] transition-colors"
     >
       {field.options.map((opt) => (
         <option key={opt.value} value={opt.value}>
@@ -155,8 +157,8 @@ interface ConfigFieldRowProps {
 
 function ConfigFieldRow({ field, value, onChange }: ConfigFieldRowProps) {
   return (
-    <div className="flex items-center justify-between gap-2 py-1">
-      <span className="text-[11px] text-[var(--text-secondary)] flex-1 min-w-0 truncate">
+    <div className="flex items-center justify-between gap-2 py-0.5">
+      <span className="text-[10px] text-[var(--text-tertiary)] flex-1 min-w-0 truncate">
         {field.label}
       </span>
       <div className="flex-shrink-0">
@@ -199,7 +201,7 @@ function ComponentNodeInner({ id, data }: NodeProps<Node<ComponentNodeData>>) {
   const isSimulating = phase !== "idle";
   const simState = nodeStates[id];
 
-  const colors = def ? CATEGORY_COLORS[def.category] ?? CATEGORY_COLORS.network : CATEGORY_COLORS.network;
+  const abbr = NODE_LABELS[data.typeId] ?? "??";
 
   // Build summary from template
   const summary = useMemo(() => {
@@ -215,7 +217,7 @@ function ComponentNodeInner({ id, data }: NodeProps<Node<ComponentNodeData>>) {
     if (!def) return "";
     if (data.typeId === "api-server" || data.typeId === "worker") {
       const replicas = data.config["replicas"];
-      return `×${replicas ?? 1}`;
+      return `x${replicas ?? 1}`;
     }
     return def.badge;
   }, [def, data.typeId, data.config]);
@@ -238,64 +240,69 @@ function ComponentNodeInner({ id, data }: NodeProps<Node<ComponentNodeData>>) {
 
   if (!def) return null;
 
-  // Border color based on state
+  // Border color: neutral by default, accent on select, status during compile
   const borderColor = isSimulating && simState
     ? HEALTH_COLORS[simState.health]
     : isSelected
-    ? colors.accent
+    ? "var(--accent)"
     : "var(--border-default)";
 
-  const borderGlow = isSimulating && simState
-    ? `0 0 0 2px ${HEALTH_COLORS[simState.health]}40`
-    : isSelected
-    ? `0 0 0 2px ${colors.accent}30`
-    : "none";
+  // Icon square background: neutral at rest, status color during compile
+  const iconBg = isSimulating && simState
+    ? HEALTH_DIM_COLORS[simState.health]
+    : "var(--bg-overlay)";
+
+  const iconTextColor = isSimulating && simState
+    ? HEALTH_COLORS[simState.health]
+    : "var(--text-secondary)";
 
   return (
     <div
-      className="bg-[var(--bg-secondary)] rounded-lg min-w-[240px] max-w-[280px] text-[13px] select-none overflow-hidden"
+      className="bg-[var(--bg-surface)] rounded-[4px] min-w-[220px] max-w-[240px] text-[12px] select-none overflow-hidden"
       style={{
         border: `1px solid ${borderColor}`,
-        boxShadow: borderGlow,
-        transition: "border-color 0.2s, box-shadow 0.2s",
+        transition: "border-color 0.15s",
       }}
     >
       {/* Connection Handles */}
       <Handle
         type="target"
         position={Position.Left}
-        className="!w-2.5 !h-2.5 !rounded-full !border-2 !border-[var(--border-default)] !bg-[var(--bg-tertiary)] hover:!w-3.5 hover:!h-3.5 hover:!border-[var(--accent-blue)] hover:!bg-[var(--accent-blue)] hover:!shadow-[0_0_6px_var(--accent-blue)] transition-all duration-150"
+        className="!w-2 !h-2 !rounded-full !border !border-[var(--border-strong)] !bg-[var(--bg-raised)] hover:!border-[var(--accent)] hover:!bg-[var(--accent)] transition-all duration-100"
       />
       <Handle
         type="source"
         position={Position.Right}
-        className="!w-2.5 !h-2.5 !rounded-full !border-2 !border-[var(--border-default)] !bg-[var(--bg-tertiary)] hover:!w-3.5 hover:!h-3.5 hover:!border-[var(--accent-blue)] hover:!bg-[var(--accent-blue)] hover:!shadow-[0_0_6px_var(--accent-blue)] transition-all duration-150"
+        className="!w-2 !h-2 !rounded-full !border !border-[var(--border-strong)] !bg-[var(--bg-raised)] hover:!border-[var(--accent)] hover:!bg-[var(--accent)] transition-all duration-100"
       />
 
       {/* Header */}
       <div
-        className="flex items-center gap-2 px-3 py-2.5 cursor-pointer hover:bg-[var(--bg-tertiary)] transition-colors rounded-t-lg"
+        className="flex items-center gap-2 px-2.5 py-2 cursor-pointer hover:bg-[var(--bg-raised)] transition-colors"
         style={{
           borderBottom: isExpanded ? `1px solid var(--border-subtle)` : "none",
         }}
         onClick={handleHeaderClick}
       >
-        {/* Icon */}
-        <span className="text-[18px] leading-none flex-shrink-0">{def.icon}</span>
+        {/* Icon: 2-letter abbreviation in a small square */}
+        <div
+          className="w-5 h-5 rounded-[2px] flex items-center justify-center flex-shrink-0 text-[9px] font-mono font-semibold"
+          style={{
+            backgroundColor: iconBg,
+            color: iconTextColor,
+            transition: "background-color 0.15s, color 0.15s",
+          }}
+        >
+          {abbr}
+        </div>
 
         {/* Name + badge */}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5">
-            <span className="font-medium text-[var(--text-primary)] truncate text-[13px]">
+            <span className="font-medium text-[var(--text-primary)] truncate text-[12px]">
               {data.label}
             </span>
-            <span
-              className="text-[10px] font-mono px-1 py-0 rounded leading-5 flex-shrink-0"
-              style={{
-                color: colors.accent,
-                backgroundColor: colors.dim,
-              }}
-            >
+            <span className="text-[9px] font-mono px-1 py-0 rounded-[2px] leading-4 flex-shrink-0 bg-[var(--bg-overlay)] text-[var(--text-tertiary)]">
               {badge}
             </span>
           </div>
@@ -308,49 +315,48 @@ function ComponentNodeInner({ id, data }: NodeProps<Node<ComponentNodeData>>) {
                 style={{ backgroundColor: HEALTH_COLORS[simState.health] }}
               />
               <span
-                className="text-[11px] truncate"
+                className="text-[10px] truncate"
                 style={{ color: HEALTH_COLORS[simState.health] }}
               >
                 {simState.statusMessage}
               </span>
             </div>
           ) : (
-            <div className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
+            <div className="text-[10px] text-[var(--text-tertiary)] truncate mt-0.5">
               {summary}
             </div>
           )}
         </div>
 
-        {/* Expand chevron */}
-        <motion.span
-          animate={{ rotate: isExpanded ? 180 : 0 }}
-          transition={{ duration: 0.15 }}
-          className="text-[var(--text-tertiary)] flex-shrink-0 text-[10px]"
+        {/* Expand indicator */}
+        <span
+          className="text-[var(--text-disabled)] flex-shrink-0 text-[10px] font-mono"
         >
-          ▾
-        </motion.span>
+          {isExpanded ? "-" : "+"}
+        </span>
       </div>
 
       {/* SPOF / simulation badges */}
       {isSimulating && simState && simState.isSPOF && (
-        <div className="px-3 py-1 bg-[var(--accent-red-dim)] border-b border-[var(--accent-red)] border-opacity-30">
-          <span className="text-[10px] font-medium text-[var(--accent-red)]">
-            ⚠ SPOF — Single Point of Failure
+        <div
+          className="px-2.5 py-1"
+          style={{
+            backgroundColor: "var(--status-error-dim)",
+            borderBottom: "1px solid var(--border-subtle)",
+          }}
+        >
+          <span className="text-[10px] font-medium text-[var(--status-error)]">
+            SPOF -- Single Point of Failure
           </span>
         </div>
       )}
 
       {isSimulating && simState && simState.badges.length > 0 && (
-        <div className="flex flex-wrap gap-1 px-3 py-1.5 border-b border-[var(--border-subtle)]">
+        <div className="flex flex-wrap gap-1 px-2.5 py-1 border-b border-[var(--border-subtle)]">
           {simState.badges.map((b) => (
             <span
               key={b}
-              className="text-[10px] px-1.5 py-0.5 rounded"
-              style={{
-                backgroundColor: "var(--bg-tertiary)",
-                color: "var(--text-secondary)",
-                border: "1px solid var(--border-default)",
-              }}
+              className="text-[9px] px-1 py-0 rounded-[2px] bg-[var(--bg-overlay)] text-[var(--text-tertiary)] border border-[var(--border-default)]"
             >
               {b}
             </span>
@@ -361,24 +367,13 @@ function ComponentNodeInner({ id, data }: NodeProps<Node<ComponentNodeData>>) {
       {/* Expanded config panel */}
       <AnimatePresence initial={false}>
         {isExpanded && (
-          <motion.div
-            key="config-panel"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.18, ease: "easeInOut" }}
-            className="overflow-hidden"
-          >
-            <div className="px-3 pb-2 pt-1">
+          <div className="overflow-hidden">
+            <div className="px-2.5 pb-2 pt-1">
               {Array.from(fieldsBySection.entries()).map(([section, fields]) => (
-                <div key={section} className="mt-2 first:mt-1">
+                <div key={section} className="mt-1.5 first:mt-0.5">
                   {/* Section header */}
                   <div
-                    className="text-[10px] font-semibold uppercase tracking-wider mb-1 pb-0.5"
-                    style={{
-                      color: colors.accent,
-                      borderBottom: `1px solid ${colors.dim}`,
-                    }}
+                    className="text-[9px] font-semibold uppercase tracking-wider mb-0.5 pb-0.5 text-[var(--text-disabled)] border-b border-[var(--border-subtle)]"
                   >
                     {section}
                   </div>
@@ -395,7 +390,7 @@ function ComponentNodeInner({ id, data }: NodeProps<Node<ComponentNodeData>>) {
                 </div>
               ))}
             </div>
-          </motion.div>
+          </div>
         )}
       </AnimatePresence>
     </div>

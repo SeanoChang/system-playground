@@ -16,7 +16,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className="dark">
-      <body className={`${inter.className} antialiased`}>{children}</body>
+      <body className={`${inter.className} antialiased`} style={{ fontFeatureSettings: '"cv02", "cv03", "cv04", "cv11"' }}>{children}</body>
     </html>
   );
 }

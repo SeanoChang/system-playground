@@ -12,12 +12,12 @@ function AnimatedEdgeInner({ id, sourceX, sourceY, targetX, targetY, sourcePosit
   return (
     <>
       <BaseEdge id={id} path={edgePath} markerEnd={markerEnd} style={{
-        stroke: isSimulating ? "var(--accent-blue)" : "var(--border-default)",
-        strokeWidth: isSimulating ? 2 : 1.5,
+        stroke: isSimulating ? "var(--accent)" : "var(--border-strong)",
+        strokeWidth: isSimulating ? 1.5 : 1,
         ...style,
       }} />
       {isSimulating && (
-        <circle r="3" fill="var(--accent-blue)">
+        <circle r="2.5" fill="var(--accent)">
           <animateMotion dur="1.5s" repeatCount="indefinite" path={edgePath} />
         </circle>
       )}

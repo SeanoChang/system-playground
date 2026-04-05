@@ -8,11 +8,11 @@ interface ShortcutModalProps {
 }
 
 const SHORTCUTS: Array<{ key: string; action: string }> = [
-  { key: "1 - 0", action: "Add component (LB, Gateway, CDN, API, Worker, PG, Mongo, Redis, MQ, Blob)" },
+  { key: "1 - 0", action: "Add component (LB, GW, CDN, API, WK, PG, MG, RD, MQ, S3)" },
   { key: "C", action: "Chain-connect selected nodes" },
-  { key: "Delete / Backspace", action: "Delete selected" },
-  { key: "\u2318/Ctrl + Z", action: "Undo" },
-  { key: "\u2318/Ctrl + Shift + Z", action: "Redo" },
+  { key: "Del / Bksp", action: "Delete selected" },
+  { key: "Cmd/Ctrl + Z", action: "Undo" },
+  { key: "Cmd/Ctrl + Shift + Z", action: "Redo" },
   { key: "?", action: "Toggle this modal" },
 ];
 
@@ -34,51 +34,47 @@ export function ShortcutModal({ open, onClose }: ShortcutModalProps) {
     <div
       ref={backdropRef}
       className="fixed inset-0 z-50 flex items-center justify-center"
-      style={{ backgroundColor: "rgba(0, 0, 0, 0.5)" }}
+      style={{ backgroundColor: "rgba(0, 0, 0, 0.6)" }}
       onClick={(e) => {
         if (e.target === backdropRef.current) onClose();
       }}
     >
       <div
-        className="rounded-lg p-6 shadow-xl max-w-md w-full mx-4"
+        className="rounded-[4px] p-4 max-w-sm w-full mx-4"
         style={{
-          backgroundColor: "var(--bg-secondary)",
+          backgroundColor: "var(--bg-surface)",
           border: "1px solid var(--border-default)",
         }}
       >
-        <div className="flex items-center justify-between mb-4">
-          <h2
-            className="text-base font-semibold"
-            style={{ color: "var(--text-primary)" }}
-          >
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-[12px] font-semibold text-[var(--text-primary)]">
             Keyboard Shortcuts
           </h2>
           <button
             onClick={onClose}
-            className="w-6 h-6 flex items-center justify-center rounded hover:bg-[var(--bg-tertiary)] transition-colors"
-            style={{ color: "var(--text-tertiary)" }}
+            className="w-5 h-5 flex items-center justify-center rounded-[2px] hover:bg-[var(--bg-raised)] transition-colors text-[var(--text-disabled)] text-[11px]"
           >
             &times;
           </button>
         </div>
 
-        <table className="w-full text-[13px]">
+        <table className="w-full text-[11px]">
           <tbody>
             {SHORTCUTS.map((s) => (
               <tr key={s.key} className="border-b border-[var(--border-subtle)] last:border-0">
-                <td className="py-2 pr-4 w-[160px]">
+                <td className="py-1.5 pr-3 w-[140px]">
                   <kbd
-                    className="px-1.5 py-0.5 rounded text-[12px] font-mono"
+                    className="px-1 py-0.5 rounded-[2px] text-[10px] font-mono"
                     style={{
-                      backgroundColor: "var(--bg-tertiary)",
+                      backgroundColor: "var(--bg-overlay)",
                       border: "1px solid var(--border-default)",
-                      color: "var(--text-primary)",
+                      color: "var(--text-secondary)",
                     }}
                   >
                     {s.key}
                   </kbd>
                 </td>
-                <td className="py-2" style={{ color: "var(--text-secondary)" }}>
+                <td className="py-1.5 text-[var(--text-tertiary)]">
                   {s.action}
                 </td>
               </tr>
@@ -86,11 +82,8 @@ export function ShortcutModal({ open, onClose }: ShortcutModalProps) {
           </tbody>
         </table>
 
-        <p
-          className="mt-4 text-[11px] text-center"
-          style={{ color: "var(--text-tertiary)" }}
-        >
-          Press <kbd className="px-1 py-0.5 rounded text-[10px] font-mono bg-[var(--bg-tertiary)] border border-[var(--border-default)]">Esc</kbd> or click outside to close
+        <p className="mt-3 text-[10px] text-center text-[var(--text-disabled)]">
+          Esc or click outside to close
         </p>
       </div>
     </div>

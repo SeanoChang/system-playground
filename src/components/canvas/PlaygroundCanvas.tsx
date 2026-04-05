@@ -92,7 +92,7 @@ function findClosestEdge(
 
 const defaultEdgeOptions = {
   type: "animated-edge",
-  markerEnd: { type: MarkerType.ArrowClosed, color: "var(--border-default)" },
+  markerEnd: { type: MarkerType.ArrowClosed, color: "var(--border-strong)" },
 } as const;
 
 export function PlaygroundCanvas() {
@@ -233,31 +233,20 @@ export function PlaygroundCanvas() {
         <Background variant={BackgroundVariant.Dots} gap={20} size={1} color="var(--border-subtle)" />
         <Controls />
         <MiniMap
-          nodeColor="var(--bg-tertiary)"
+          nodeColor="var(--bg-raised)"
           maskColor="rgba(30,30,30,0.6)"
         />
       </ReactFlow>
 
       {/* Empty canvas overlay */}
       {nodes.length === 0 && (
-        <div
-          className="absolute inset-0 flex items-center justify-center pointer-events-none z-10"
-        >
-          <div
-            className="text-center px-6 py-5 rounded-lg"
-            style={{
-              backgroundColor: "color-mix(in srgb, var(--bg-secondary) 85%, transparent)",
-              border: "1px dashed var(--border-default)",
-            }}
-          >
-            <p className="text-[14px] font-medium" style={{ color: "var(--text-secondary)" }}>
-              Drag a component from the sidebar to start
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
+          <div className="text-center px-4 py-3">
+            <p className="text-[12px] text-[var(--text-tertiary)]">
+              Drag a component from the sidebar, or press 1-0 to add.
             </p>
-            <p className="text-[13px] mt-1" style={{ color: "var(--text-tertiary)" }}>
-              or press <kbd className="px-1 py-0.5 rounded text-[11px] font-mono bg-[var(--bg-tertiary)] border border-[var(--border-default)]">1</kbd>-<kbd className="px-1 py-0.5 rounded text-[11px] font-mono bg-[var(--bg-tertiary)] border border-[var(--border-default)]">0</kbd> to quick-add
-            </p>
-            <p className="text-[11px] mt-2" style={{ color: "var(--text-tertiary)" }}>
-              <kbd className="px-1 py-0.5 rounded text-[10px] font-mono bg-[var(--bg-tertiary)] border border-[var(--border-default)]">?</kbd> for keyboard shortcuts
+            <p className="text-[11px] mt-1 text-[var(--text-disabled)]">
+              Press ? for shortcuts
             </p>
           </div>
         </div>

@@ -7,11 +7,11 @@ import { ChallengeCard } from "./ChallengeCard";
 type Difficulty = "easy" | "medium" | "hard";
 type Filter = Difficulty | "all";
 
-const FILTERS: { value: Filter; label: string; color: string; bg: string }[] = [
-  { value: "all", label: "All", color: "var(--text-primary)", bg: "var(--bg-tertiary)" },
-  { value: "easy", label: "Easy", color: "var(--accent-green)", bg: "var(--accent-green-dim)" },
-  { value: "medium", label: "Medium", color: "var(--accent-orange)", bg: "var(--accent-orange-dim)" },
-  { value: "hard", label: "Hard", color: "var(--accent-red)", bg: "var(--accent-red-dim)" },
+const FILTERS: { value: Filter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "easy", label: "Easy" },
+  { value: "medium", label: "Medium" },
+  { value: "hard", label: "Hard" },
 ];
 
 export function ChallengeGrid({ challenges }: { challenges: Challenge[] }) {
@@ -24,20 +24,18 @@ export function ChallengeGrid({ challenges }: { challenges: Challenge[] }) {
 
   return (
     <>
-      <div className="flex items-center gap-2 mb-6">
+      <div className="flex items-center gap-1 mb-6">
         {FILTERS.map((f) => {
           const isActive = filter === f.value;
           return (
             <button
               key={f.value}
               onClick={() => setFilter(f.value)}
-              className="text-[11px] font-semibold uppercase px-2.5 py-1 rounded transition-all duration-150"
+              className="text-[11px] font-medium px-2 py-1 rounded-[3px] transition-colors duration-100"
               style={{
-                color: isActive ? f.color : "var(--text-tertiary)",
-                backgroundColor: isActive ? f.bg : "transparent",
-                border: isActive
-                  ? `1px solid ${f.color}40`
-                  : "1px solid transparent",
+                color: isActive ? "var(--text-primary)" : "var(--text-tertiary)",
+                backgroundColor: "transparent",
+                borderBottom: isActive ? "1px solid var(--text-primary)" : "1px solid transparent",
               }}
             >
               {f.label}
@@ -46,7 +44,7 @@ export function ChallengeGrid({ challenges }: { challenges: Challenge[] }) {
         })}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
         {filtered.map((challenge) => (
           <ChallengeCard key={challenge.id} challenge={challenge} />
         ))}
