@@ -8,15 +8,32 @@ import {
   applyNodeChanges,
   applyEdgeChanges,
   addEdge,
+  MarkerType,
 } from "@xyflow/react";
 import type { ComponentNodeData, ComponentTypeId, ChallengeSolution } from "@/engine/types";
 import { COMPONENT_MAP } from "@/data/components";
+
+const EDGE_MARKER_END = {
+  type: MarkerType.ArrowClosed,
+  color: "var(--border-default)",
+} as const;
+
+const MAX_HISTORY = 50;
 
 export interface PlaygroundState {
   nodes: Node<ComponentNodeData>[];
   edges: Edge[];
   selectedNodeId: string | null;
   challengeId: string | null;
+
+  // Undo/redo
+  _history: Array<{ nodes: Node<ComponentNodeData>[]; edges: Edge[] }>;
+  _historyIndex: number;
+  canUndo: boolean;
+  canRedo: boolean;
+  _pushHistory: () => void;
+  undo: () => void;
+  redo: () => void;
 
   onNodesChange: OnNodesChange<Node<ComponentNodeData>>;
   onEdgesChange: OnEdgesChange;
@@ -44,6 +61,61 @@ export const usePlaygroundStore = create<PlaygroundState>((set, get) => ({
   selectedNodeId: null,
   challengeId: null,
 
+  // Undo/redo state
+  _history: [],
+  _historyIndex: -1,
+  canUndo: false,
+  canRedo: false,
+
+  _pushHistory: () => {
+    const { nodes, edges, _history, _historyIndex } = get();
+    // Truncate any redo entries beyond current index
+    const truncated = _history.slice(0, _historyIndex + 1);
+    // Deep-clone nodes and edges for the snapshot
+    const snapshot = {
+      nodes: JSON.parse(JSON.stringify(nodes)) as Node<ComponentNodeData>[],
+      edges: JSON.parse(JSON.stringify(edges)) as Edge[],
+    };
+    const newHistory = [...truncated, snapshot].slice(-MAX_HISTORY);
+    const newIndex = newHistory.length - 1;
+    set({
+      _history: newHistory,
+      _historyIndex: newIndex,
+      canUndo: newIndex > 0,
+      canRedo: false,
+    });
+  },
+
+  undo: () => {
+    const { _history, _historyIndex } = get();
+    if (_historyIndex <= 0) return;
+    const newIndex = _historyIndex - 1;
+    const snapshot = _history[newIndex];
+    set({
+      nodes: JSON.parse(JSON.stringify(snapshot.nodes)) as Node<ComponentNodeData>[],
+      edges: JSON.parse(JSON.stringify(snapshot.edges)) as Edge[],
+      _historyIndex: newIndex,
+      canUndo: newIndex > 0,
+      canRedo: true,
+      selectedNodeId: null,
+    });
+  },
+
+  redo: () => {
+    const { _history, _historyIndex } = get();
+    if (_historyIndex >= _history.length - 1) return;
+    const newIndex = _historyIndex + 1;
+    const snapshot = _history[newIndex];
+    set({
+      nodes: JSON.parse(JSON.stringify(snapshot.nodes)) as Node<ComponentNodeData>[],
+      edges: JSON.parse(JSON.stringify(snapshot.edges)) as Edge[],
+      _historyIndex: newIndex,
+      canUndo: true,
+      canRedo: newIndex < _history.length - 1,
+      selectedNodeId: null,
+    });
+  },
+
   onNodesChange: (changes) => {
     set({ nodes: applyNodeChanges(changes, get().nodes) });
   },
@@ -53,12 +125,15 @@ export const usePlaygroundStore = create<PlaygroundState>((set, get) => ({
   },
 
   onConnect: (connection) => {
-    set({ edges: addEdge({ ...connection, type: "animated-edge" }, get().edges) });
+    get()._pushHistory();
+    set({ edges: addEdge({ ...connection, type: "animated-edge", markerEnd: EDGE_MARKER_END }, get().edges) });
   },
 
   addNode: (typeId, position) => {
     const def = COMPONENT_MAP.get(typeId);
     if (!def) return "";
+
+    get()._pushHistory();
 
     const defaults: Record<string, number | string | boolean> = {};
     for (const field of def.configFields) {
@@ -87,16 +162,16 @@ export const usePlaygroundStore = create<PlaygroundState>((set, get) => ({
     const edge = edges.find((e) => e.id === edgeId);
     if (!edge) return;
 
-    // Add the new node
+    // addNode already pushes history, so the snapshot is captured there
     const newNodeId = get().addNode(typeId, position);
     if (!newNodeId) return;
 
-    // Remove old edge, add two new edges: source → new → target
+    // Remove old edge, add two new edges: source -> new -> target
     set({
       edges: [
         ...get().edges.filter((e) => e.id !== edgeId),
-        { id: `e-${++edgeCounter}`, source: edge.source, target: newNodeId, type: "animated-edge" },
-        { id: `e-${++edgeCounter}`, source: newNodeId, target: edge.target, type: "animated-edge" },
+        { id: `e-${++edgeCounter}`, source: edge.source, target: newNodeId, type: "animated-edge", markerEnd: EDGE_MARKER_END },
+        { id: `e-${++edgeCounter}`, source: newNodeId, target: edge.target, type: "animated-edge", markerEnd: EDGE_MARKER_END },
       ],
     });
   },
@@ -104,6 +179,8 @@ export const usePlaygroundStore = create<PlaygroundState>((set, get) => ({
   chainConnectNodes: (nodeIds) => {
     const { nodes, edges } = get();
     if (nodeIds.length < 2) return;
+
+    get()._pushHistory();
 
     // Sort nodes by x position (left to right)
     const sorted = [...nodeIds].sort((a, b) => {
@@ -125,6 +202,7 @@ export const usePlaygroundStore = create<PlaygroundState>((set, get) => ({
           source: sorted[i],
           target: sorted[i + 1],
           type: "animated-edge",
+          markerEnd: EDGE_MARKER_END,
         });
       }
     }
@@ -172,6 +250,8 @@ export const usePlaygroundStore = create<PlaygroundState>((set, get) => ({
 
     if (selectedIds.size === 0) return;
 
+    get()._pushHistory();
+
     // Also delete selected edges
     set({
       nodes: nodes.filter((n) => !selectedIds.has(n.id)),
@@ -197,6 +277,8 @@ export const usePlaygroundStore = create<PlaygroundState>((set, get) => ({
   },
 
   loadSolution: (solution) => {
+    get()._pushHistory();
+
     nodeCounter = 0;
     edgeCounter = 0;
 
@@ -235,6 +317,7 @@ export const usePlaygroundStore = create<PlaygroundState>((set, get) => ({
         source: sourceNode.id,
         target: targetNode.id,
         type: "animated-edge",
+        markerEnd: EDGE_MARKER_END,
       });
     }
 
