@@ -1,0 +1,37 @@
+{
+  "id": "news-feed",
+  "title": "Design a News Feed",
+  "description": "Design a social media news feed like Facebook or Twitter. Users publish posts, and followers see them in a ranked feed. Support millions of users with varying follower counts.",
+  "difficulty": "hard",
+  "tags": ["fanout", "ranking", "caching", "read-heavy"],
+  "constraints": {
+    "dailyActiveUsers": 200000000,
+    "readWriteRatio": "1000:1",
+    "latencyP99": 300,
+    "uptime": 99.99
+  },
+  "scenarios": [
+    { "type": "traffic_spike", "multiplier": 20, "description": "Celebrity post causes 20x read spike on feed generation" },
+    { "type": "node_failure", "target": "redis-cache", "description": "Cache cluster loses a node" },
+    { "type": "cache_stampede", "description": "Feed cache expires for millions of users simultaneously" },
+    { "type": "network_partition", "description": "Cross-region partition affects feed consistency" }
+  ],
+  "rubric": [
+    { "id": "has_lb", "description": "Load balancer for traffic distribution", "points": 5, "rule": "hasNodeType:load-balancer" },
+    { "id": "has_cache", "description": "Cache layer for feed materialization", "points": 15, "rule": "hasNodeType:redis-cache" },
+    { "id": "has_queue", "description": "Message queue for async fanout", "points": 15, "rule": "hasNodeType:message-queue" },
+    { "id": "has_db", "description": "Database for post storage", "points": 5, "rule": "hasNodeType:postgresql|mongodb" },
+    { "id": "has_worker", "description": "Workers for feed generation/fanout", "points": 10, "rule": "hasNodeType:worker" },
+    { "id": "no_spof", "description": "No single point of failure", "points": 15, "rule": "noSPOF" },
+    { "id": "read_replicas", "description": "Database read replicas", "points": 10, "rule": "hasReadReplicas" },
+    { "id": "has_cdn", "description": "CDN for media content delivery", "points": 10, "rule": "hasNodeType:cdn" },
+    { "id": "has_blob", "description": "Blob storage for images/video", "points": 5, "rule": "hasNodeType:blob-storage" },
+    { "id": "fanout_pipeline", "description": "Post → Queue → Worker → Cache pipeline", "points": 10, "rule": "hasPath:api-server->message-queue->worker->redis-cache" }
+  ],
+  "hints": [
+    "Read-to-write ratio is 1000:1 — feed reads must be extremely fast",
+    "Fan-out on write (pre-compute feeds) vs fan-out on read (compute at request time) — consider the trade-off",
+    "Celebrity users with millions of followers need special handling",
+    "CDN + blob storage for serving media keeps your API servers lean"
+  ]
+}

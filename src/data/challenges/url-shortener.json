@@ -1,0 +1,35 @@
+{
+  "id": "url-shortener",
+  "title": "Design a URL Shortener",
+  "description": "Design a URL shortening service like bit.ly that can handle 100M daily active users. The system should generate short URLs, redirect users quickly, and track click analytics.",
+  "difficulty": "easy",
+  "tags": ["read-heavy", "hashing", "caching", "database"],
+  "constraints": {
+    "dailyActiveUsers": 100000000,
+    "readWriteRatio": "100:1",
+    "latencyP99": 200,
+    "uptime": 99.99
+  },
+  "scenarios": [
+    { "type": "traffic_spike", "multiplier": 10, "description": "Viral link causes 10x traffic spike on redirect reads" },
+    { "type": "node_failure", "target": "postgresql", "description": "Primary database node goes down" },
+    { "type": "cache_stampede", "description": "Popular cache keys expire simultaneously under high load" }
+  ],
+  "rubric": [
+    { "id": "has_lb", "description": "Load balancer distributes traffic", "points": 10, "rule": "hasNodeType:load-balancer" },
+    { "id": "has_cache", "description": "Caching layer for read-heavy access", "points": 15, "rule": "hasNodeType:redis-cache" },
+    { "id": "has_db", "description": "Persistent storage for URL mappings", "points": 10, "rule": "hasNodeType:postgresql|mongodb" },
+    { "id": "no_spof", "description": "No single point of failure on critical path", "points": 20, "rule": "noSPOF" },
+    { "id": "read_replicas", "description": "Database read replicas for read scaling", "points": 10, "rule": "hasReadReplicas" },
+    { "id": "cache_before_db", "description": "Cache sits between servers and database", "points": 10, "rule": "cacheBeforeDB" },
+    { "id": "multi_server", "description": "Multiple API server instances", "points": 10, "rule": "hasMultipleReplicas:api-server" },
+    { "id": "has_cdn", "description": "CDN for static content or redirect caching", "points": 5, "rule": "hasNodeType:cdn" },
+    { "id": "correct_flow", "description": "Request flows from LB → Server → Cache → DB", "points": 10, "rule": "hasPath:load-balancer->api-server->redis-cache->postgresql|mongodb" }
+  ],
+  "hints": [
+    "Consider the read-to-write ratio: 100:1 means you need heavy read optimization",
+    "What happens if your single database goes down?",
+    "A cache layer can absorb most read traffic before it hits the database",
+    "Multiple server instances behind a load balancer handle more concurrent users"
+  ]
+}
