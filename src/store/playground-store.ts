@@ -36,6 +36,7 @@ export interface PlaygroundState {
 }
 
 let nodeCounter = 0;
+let edgeCounter = 0;
 
 export const usePlaygroundStore = create<PlaygroundState>((set, get) => ({
   nodes: [],
@@ -94,8 +95,8 @@ export const usePlaygroundStore = create<PlaygroundState>((set, get) => ({
     set({
       edges: [
         ...get().edges.filter((e) => e.id !== edgeId),
-        { id: `${edge.source}-${newNodeId}`, source: edge.source, target: newNodeId, type: "animated-edge" },
-        { id: `${newNodeId}-${edge.target}`, source: newNodeId, target: edge.target, type: "animated-edge" },
+        { id: `e-${++edgeCounter}`, source: edge.source, target: newNodeId, type: "animated-edge" },
+        { id: `e-${++edgeCounter}`, source: newNodeId, target: edge.target, type: "animated-edge" },
       ],
     });
   },
@@ -111,14 +112,16 @@ export const usePlaygroundStore = create<PlaygroundState>((set, get) => ({
       return (nodeA?.position.x ?? 0) - (nodeB?.position.x ?? 0);
     });
 
-    // Create edges between consecutive nodes (skip if already connected)
-    const existingEdgeKeys = new Set(edges.map((e) => `${e.source}->${e.target}`));
+    // Create edges between consecutive nodes (skip if already connected in either direction)
+    const existingEdgeKeys = new Set(
+      edges.flatMap((e) => [`${e.source}->${e.target}`, `${e.target}->${e.source}`])
+    );
     const newEdges: Edge[] = [];
     for (let i = 0; i < sorted.length - 1; i++) {
       const key = `${sorted[i]}->${sorted[i + 1]}`;
       if (!existingEdgeKeys.has(key)) {
         newEdges.push({
-          id: `${sorted[i]}-${sorted[i + 1]}`,
+          id: `e-${++edgeCounter}`,
           source: sorted[i],
           target: sorted[i + 1],
           type: "animated-edge",
@@ -180,20 +183,21 @@ export const usePlaygroundStore = create<PlaygroundState>((set, get) => ({
 
   loadSolution: (solution) => {
     nodeCounter = 0;
+    edgeCounter = 0;
 
     // Create nodes from solution definition
-    const newNodes: Node<ComponentNodeData>[] = solution.nodes.map((sn, i) => {
+    const newNodes: Node<ComponentNodeData>[] = [];
+    for (const sn of solution.nodes) {
       const def = COMPONENT_MAP.get(sn.typeId);
-      if (!def) throw new Error(`Unknown component type: ${sn.typeId}`);
+      if (!def) continue; // Skip unknown types gracefully
 
       const defaults: Record<string, number | string | boolean> = {};
       for (const field of def.configFields) {
         defaults[field.key] = field.default;
       }
 
-      const id = `${sn.typeId}-${++nodeCounter}`;
-      return {
-        id,
+      newNodes.push({
+        id: `${sn.typeId}-${++nodeCounter}`,
         type: "component-node" as const,
         position: { x: sn.x, y: sn.y },
         data: {
@@ -202,26 +206,29 @@ export const usePlaygroundStore = create<PlaygroundState>((set, get) => ({
           config: { ...defaults, ...sn.config },
           expanded: false,
         },
-      };
-    });
+      });
+    }
 
     // Create edges using index mapping
-    const newEdges: Edge[] = solution.edges.map((se) => {
-      const sourceId = newNodes[se.from].id;
-      const targetId = newNodes[se.to].id;
-      return {
-        id: `${sourceId}-${targetId}`,
-        source: sourceId,
-        target: targetId,
+    const newEdges: Edge[] = [];
+    for (const se of solution.edges) {
+      const sourceNode = newNodes[se.from];
+      const targetNode = newNodes[se.to];
+      if (!sourceNode || !targetNode) continue; // Skip if index out of bounds
+      newEdges.push({
+        id: `e-${++edgeCounter}`,
+        source: sourceNode.id,
+        target: targetNode.id,
         type: "animated-edge",
-      };
-    });
+      });
+    }
 
     set({ nodes: newNodes, edges: newEdges, selectedNodeId: null });
   },
 
   reset: () => {
     nodeCounter = 0;
+    edgeCounter = 0;
     set({ nodes: [], edges: [], selectedNodeId: null });
   },
 }));

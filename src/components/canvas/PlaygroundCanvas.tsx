@@ -17,7 +17,6 @@ import { usePlaygroundStore } from "@/store/playground-store";
 import { ComponentNode } from "./ComponentNode";
 import { AnimatedEdge } from "./AnimatedEdge";
 import type { ComponentTypeId } from "@/engine/types";
-import { COMPONENT_DEFINITIONS } from "@/data/components";
 
 const nodeTypes: NodeTypes = {
   "component-node": ComponentNode,
@@ -67,11 +66,7 @@ function findClosestEdge(
     const tgtPos = nodeMap.get(edge.target);
     if (!srcPos || !tgtPos) continue;
 
-    // Midpoint of the edge
-    const midX = (srcPos.x + tgtPos.x) / 2;
-    const midY = (srcPos.y + tgtPos.y) / 2;
-
-    // Also check the point closest on the line segment
+    // Point-to-segment distance
     const dx = tgtPos.x - srcPos.x;
     const dy = tgtPos.y - srcPos.y;
     const lenSq = dx * dx + dy * dy;
