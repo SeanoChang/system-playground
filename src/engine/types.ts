@@ -97,6 +97,23 @@ export interface RubricItem {
   rule: string;
 }
 
+export interface SolutionNode {
+  typeId: ComponentTypeId;
+  x: number;
+  y: number;
+  config?: Record<string, number | string | boolean>;
+}
+
+export interface SolutionEdge {
+  from: number; // index into solution nodes array
+  to: number;
+}
+
+export interface ChallengeSolution {
+  nodes: SolutionNode[];
+  edges: SolutionEdge[];
+}
+
 export interface Challenge {
   id: string;
   title: string;
@@ -107,6 +124,7 @@ export interface Challenge {
   scenarios: Scenario[];
   rubric: RubricItem[];
   hints: string[];
+  solution?: ChallengeSolution;
 }
 
 // ─── Compile Results ──────────────────────────────────
