@@ -264,12 +264,12 @@ function ComponentNodeInner({ id, data }: NodeProps<Node<ComponentNodeData>>) {
       <Handle
         type="target"
         position={Position.Left}
-        className="!w-2.5 !h-2.5 !rounded-full !border-2 !border-[var(--border-default)] !bg-[var(--bg-tertiary)] hover:!border-[var(--accent-blue)] hover:!bg-[var(--accent-blue)] transition-colors"
+        className="!w-2.5 !h-2.5 !rounded-full !border-2 !border-[var(--border-default)] !bg-[var(--bg-tertiary)] hover:!w-3.5 hover:!h-3.5 hover:!border-[var(--accent-blue)] hover:!bg-[var(--accent-blue)] hover:!shadow-[0_0_6px_var(--accent-blue)] transition-all duration-150"
       />
       <Handle
         type="source"
         position={Position.Right}
-        className="!w-2.5 !h-2.5 !rounded-full !border-2 !border-[var(--border-default)] !bg-[var(--bg-tertiary)] hover:!border-[var(--accent-blue)] hover:!bg-[var(--accent-blue)] transition-colors"
+        className="!w-2.5 !h-2.5 !rounded-full !border-2 !border-[var(--border-default)] !bg-[var(--bg-tertiary)] hover:!w-3.5 hover:!h-3.5 hover:!border-[var(--accent-blue)] hover:!bg-[var(--accent-blue)] hover:!shadow-[0_0_6px_var(--accent-blue)] transition-all duration-150"
       />
 
       {/* Header */}

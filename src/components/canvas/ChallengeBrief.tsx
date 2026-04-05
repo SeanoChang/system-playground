@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { Challenge } from "@/engine/types";
 
 interface Props {
@@ -26,6 +27,7 @@ const DIFFICULTY_COLORS: Record<string, { text: string; bg: string }> = {
 
 export function ChallengeBrief({ challenge }: Props) {
   const diffColors = DIFFICULTY_COLORS[challenge.difficulty] ?? DIFFICULTY_COLORS.easy;
+  const [visibleHints, setVisibleHints] = useState(1);
 
   return (
     <aside
@@ -100,7 +102,7 @@ export function ChallengeBrief({ challenge }: Props) {
         <div className="px-4 py-3">
           <SectionHeader label="Hints" color="var(--accent-purple)" />
           <ul className="flex flex-col gap-1.5 mt-2">
-            {challenge.hints.map((hint, i) => (
+            {challenge.hints.slice(0, visibleHints).map((hint, i) => (
               <li key={i} className="flex items-start gap-1.5">
                 <span
                   className="text-[11px] font-bold flex-shrink-0 mt-0.5"
@@ -114,6 +116,15 @@ export function ChallengeBrief({ challenge }: Props) {
               </li>
             ))}
           </ul>
+          {visibleHints < challenge.hints.length && (
+            <button
+              onClick={() => setVisibleHints((v) => v + 1)}
+              className="mt-2 text-[11px] font-medium transition-opacity hover:opacity-80"
+              style={{ color: "var(--accent-blue)" }}
+            >
+              Show next hint
+            </button>
+          )}
         </div>
       )}
     </aside>

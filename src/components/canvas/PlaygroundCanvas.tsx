@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   ReactFlow,
   Background,
@@ -8,6 +8,7 @@ import {
   Controls,
   MiniMap,
   SelectionMode,
+  MarkerType,
   useReactFlow,
   type NodeTypes,
   type EdgeTypes,
@@ -16,6 +17,7 @@ import "@xyflow/react/dist/style.css";
 import { usePlaygroundStore } from "@/store/playground-store";
 import { ComponentNode } from "./ComponentNode";
 import { AnimatedEdge } from "./AnimatedEdge";
+import { ShortcutModal } from "./ShortcutModal";
 import type { ComponentTypeId } from "@/engine/types";
 
 const nodeTypes: NodeTypes = {
@@ -88,6 +90,11 @@ function findClosestEdge(
   return closestId;
 }
 
+const defaultEdgeOptions = {
+  type: "animated-edge",
+  markerEnd: { type: MarkerType.ArrowClosed, color: "var(--border-default)" },
+} as const;
+
 export function PlaygroundCanvas() {
   const {
     nodes,
@@ -100,8 +107,11 @@ export function PlaygroundCanvas() {
     chainConnectNodes,
     deleteSelected,
     setSelectedNode,
+    undo,
+    redo,
   } = usePlaygroundStore();
   const { screenToFlowPosition, getViewport } = useReactFlow();
+  const [showShortcuts, setShowShortcuts] = useState(false);
 
   const handleDrop = useCallback(
     (event: React.DragEvent<HTMLDivElement>) => {
@@ -136,6 +146,28 @@ export function PlaygroundCanvas() {
       const tag = (event.target as HTMLElement).tagName;
       if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
 
+      const isMod = event.metaKey || event.ctrlKey;
+
+      // Undo: Cmd/Ctrl+Z
+      if (isMod && !event.shiftKey && event.key === "z") {
+        event.preventDefault();
+        undo();
+        return;
+      }
+
+      // Redo: Cmd/Ctrl+Shift+Z or Cmd/Ctrl+Y
+      if ((isMod && event.shiftKey && event.key === "z") || (isMod && event.key === "y")) {
+        event.preventDefault();
+        redo();
+        return;
+      }
+
+      // Shortcut help modal: ?
+      if (event.key === "?") {
+        setShowShortcuts((prev) => !prev);
+        return;
+      }
+
       // Delete selected node
       if (event.key === "Delete" || event.key === "Backspace") {
         deleteSelected();
@@ -163,7 +195,7 @@ export function PlaygroundCanvas() {
         addNode(typeId, { x: centerX + offset, y: centerY });
       }
     },
-    [deleteSelected, addNode, chainConnectNodes, nodes, getViewport]
+    [deleteSelected, addNode, chainConnectNodes, undo, redo, nodes, getViewport]
   );
 
   const handlePaneClick = useCallback(() => {
@@ -174,7 +206,7 @@ export function PlaygroundCanvas() {
 
   return (
     <div
-      className="flex-1 h-full outline-none"
+      className="flex-1 h-full outline-none relative"
       tabIndex={0}
       onDrop={handleDrop}
       onDragOver={handleDragOver}
@@ -188,6 +220,7 @@ export function PlaygroundCanvas() {
         onConnect={onConnect}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
+        defaultEdgeOptions={defaultEdgeOptions}
         snapToGrid
         snapGrid={[20, 20]}
         fitView
@@ -204,6 +237,33 @@ export function PlaygroundCanvas() {
           maskColor="rgba(30,30,30,0.6)"
         />
       </ReactFlow>
+
+      {/* Empty canvas overlay */}
+      {nodes.length === 0 && (
+        <div
+          className="absolute inset-0 flex items-center justify-center pointer-events-none z-10"
+        >
+          <div
+            className="text-center px-6 py-5 rounded-lg"
+            style={{
+              backgroundColor: "color-mix(in srgb, var(--bg-secondary) 85%, transparent)",
+              border: "1px dashed var(--border-default)",
+            }}
+          >
+            <p className="text-[14px] font-medium" style={{ color: "var(--text-secondary)" }}>
+              Drag a component from the sidebar to start
+            </p>
+            <p className="text-[13px] mt-1" style={{ color: "var(--text-tertiary)" }}>
+              or press <kbd className="px-1 py-0.5 rounded text-[11px] font-mono bg-[var(--bg-tertiary)] border border-[var(--border-default)]">1</kbd>-<kbd className="px-1 py-0.5 rounded text-[11px] font-mono bg-[var(--bg-tertiary)] border border-[var(--border-default)]">0</kbd> to quick-add
+            </p>
+            <p className="text-[11px] mt-2" style={{ color: "var(--text-tertiary)" }}>
+              <kbd className="px-1 py-0.5 rounded text-[10px] font-mono bg-[var(--bg-tertiary)] border border-[var(--border-default)]">?</kbd> for keyboard shortcuts
+            </p>
+          </div>
+        </div>
+      )}
+
+      <ShortcutModal open={showShortcuts} onClose={() => setShowShortcuts(false)} />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { ReactFlowProvider } from "@xyflow/react";
 import Link from "next/link";
 import type { Challenge } from "@/engine/types";
@@ -25,6 +25,8 @@ const DIFFICULTY_COLORS: Record<string, { text: string; bg: string }> = {
 export function PlaygroundClient({ challenge }: Props) {
   const { reset, setChallengeId, loadSolution } = usePlaygroundStore();
   const { resetSimulation, showResults } = useSimulationStore();
+  const [viewBrief, setViewBrief] = useState(false);
+  const handleShowBrief = useCallback(() => setViewBrief(true), []);
   const solution = SOLUTIONS[challenge.id];
 
   useEffect(() => {
@@ -33,6 +35,11 @@ export function PlaygroundClient({ challenge }: Props) {
     setChallengeId(challenge.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [challenge.id]);
+
+  // When results appear (after compile), switch to results view
+  useEffect(() => {
+    if (showResults) setViewBrief(false);
+  }, [showResults]);
 
   const diffColors = DIFFICULTY_COLORS[challenge.difficulty] ?? DIFFICULTY_COLORS.easy;
 
@@ -119,11 +126,10 @@ export function PlaygroundClient({ challenge }: Props) {
             className="flex flex-col overflow-y-auto"
             style={{ background: "var(--bg-primary)" }}
           >
-            <ChallengeBrief challenge={challenge} />
-            {showResults && (
-              <div className="p-3">
-                <ScorePanel />
-              </div>
+            {showResults && !viewBrief ? (
+              <ScorePanel onShowBrief={handleShowBrief} />
+            ) : (
+              <ChallengeBrief challenge={challenge} />
             )}
           </div>
         </main>
