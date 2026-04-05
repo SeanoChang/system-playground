@@ -1,0 +1,35 @@
+{
+  "id": "notification-system",
+  "title": "Design a Notification System",
+  "description": "Design a scalable notification system that delivers push notifications, emails, and SMS messages to 10M daily active users. Support multi-channel delivery with a < 5s delivery SLA.",
+  "difficulty": "medium",
+  "tags": ["push-notifications", "fanout", "async", "multi-channel"],
+  "constraints": {
+    "dailyActiveUsers": 10000000,
+    "readWriteRatio": "1:5",
+    "latencyP99": 5000,
+    "uptime": 99.99
+  },
+  "scenarios": [
+    { "type": "traffic_spike", "multiplier": 10, "description": "Notification storm from a viral event triggers 10x fanout" },
+    { "type": "node_failure", "target": "message-queue", "description": "Queue broker goes down causing notification backup" },
+    { "type": "node_failure", "target": "worker", "description": "Worker fleet failure delays delivery across all channels" }
+  ],
+  "rubric": [
+    { "id": "has_queue", "description": "Message queue for async notification pipeline", "points": 15, "rule": "hasNodeType:message-queue" },
+    { "id": "has_worker", "description": "Workers for multi-channel delivery", "points": 15, "rule": "hasNodeType:worker" },
+    { "id": "has_cache", "description": "Cache for user preferences and device tokens", "points": 10, "rule": "hasNodeType:redis-cache" },
+    { "id": "has_db", "description": "Database for notification logs and preferences", "points": 10, "rule": "hasNodeType:postgresql|mongodb" },
+    { "id": "no_spof", "description": "No single point of failure", "points": 20, "rule": "noSPOF" },
+    { "id": "has_lb", "description": "Load balancer for traffic distribution", "points": 5, "rule": "hasNodeType:load-balancer" },
+    { "id": "fanout_pipeline", "description": "Notification pipeline: API → Queue → Worker", "points": 15, "rule": "hasPath:api-server->message-queue->worker" },
+    { "id": "multi_server", "description": "Multiple API server instances", "points": 10, "rule": "hasMultipleReplicas:api-server" }
+  ],
+  "hints": [
+    "Notifications are inherently async — a message queue decouples ingestion from delivery",
+    "Different channels (push, email, SMS) can be handled by specialized worker pools",
+    "Cache user preferences and device tokens to avoid hitting the database on every notification",
+    "What happens when a worker crashes mid-delivery? Idempotent delivery with retry policies prevents duplicates",
+    "Consider rate-limiting notifications per user to prevent spam"
+  ]
+}

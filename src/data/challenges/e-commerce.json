@@ -1,0 +1,37 @@
+{
+  "id": "e-commerce",
+  "title": "Design an E-Commerce Platform",
+  "description": "Design an Amazon-like e-commerce platform with product catalog, shopping cart, checkout, and inventory management. Handle 100M daily active users with sub-300ms page loads and 99.99% uptime for checkout.",
+  "difficulty": "medium",
+  "tags": ["catalog", "inventory", "checkout", "caching"],
+  "constraints": {
+    "dailyActiveUsers": 100000000,
+    "readWriteRatio": "100:1",
+    "latencyP99": 300,
+    "uptime": 99.99
+  },
+  "scenarios": [
+    { "type": "traffic_spike", "multiplier": 50, "description": "Flash sale causes 50x spike in product page and checkout traffic" },
+    { "type": "node_failure", "target": "worker", "description": "Payment processing worker timeout delays order completion" },
+    { "type": "cache_stampede", "description": "Inventory race condition causes overselling during flash sale" }
+  ],
+  "rubric": [
+    { "id": "has_cdn", "description": "CDN for static assets and product images", "points": 10, "rule": "hasNodeType:cdn" },
+    { "id": "has_lb", "description": "Load balancer for traffic distribution", "points": 10, "rule": "hasNodeType:load-balancer" },
+    { "id": "has_cache", "description": "Cache for product catalog and sessions", "points": 15, "rule": "hasNodeType:redis-cache" },
+    { "id": "has_db", "description": "Database for products, orders, and inventory", "points": 10, "rule": "hasNodeType:postgresql|mongodb" },
+    { "id": "has_queue", "description": "Queue for order processing pipeline", "points": 10, "rule": "hasNodeType:message-queue" },
+    { "id": "has_worker", "description": "Workers for order fulfillment and inventory", "points": 10, "rule": "hasNodeType:worker" },
+    { "id": "no_spof", "description": "No single point of failure", "points": 15, "rule": "noSPOF" },
+    { "id": "multi_server", "description": "Multiple API server instances", "points": 10, "rule": "hasMultipleReplicas:api-server" },
+    { "id": "cache_before_db", "description": "Cache sits between servers and database", "points": 5, "rule": "cacheBeforeDB" },
+    { "id": "order_pipeline", "description": "Order flow: API → Queue → Worker", "points": 5, "rule": "hasPath:api-server->message-queue->worker" }
+  ],
+  "hints": [
+    "Product catalog reads vastly outnumber writes — cache aggressively with Redis for sub-millisecond page loads",
+    "Order processing should be async via a queue so checkout doesn't block on payment or fulfillment",
+    "CDN serves product images and static assets — keeps API servers focused on dynamic content",
+    "Flash sales create inventory race conditions — use Redis atomic operations or database row-level locks",
+    "Workers handle payment processing, inventory updates, and email confirmations independently"
+  ]
+}

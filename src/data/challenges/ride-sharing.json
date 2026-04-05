@@ -1,0 +1,35 @@
+{
+  "id": "ride-sharing",
+  "title": "Design a Ride Sharing Service",
+  "description": "Design an Uber/Lyft-like ride sharing platform. Match riders with nearby drivers in real-time, track live locations, and compute ETAs. Handle 20M daily active users with sub-500ms matching latency and 99.99% uptime.",
+  "difficulty": "hard",
+  "tags": ["real-time", "geospatial", "matching", "location"],
+  "constraints": {
+    "dailyActiveUsers": 20000000,
+    "readWriteRatio": "5:1",
+    "latencyP99": 500,
+    "uptime": 99.99
+  },
+  "scenarios": [
+    { "type": "traffic_spike", "multiplier": 10, "description": "Surge pricing event causes 10x demand spike in a metro area" },
+    { "type": "node_failure", "target": "worker", "description": "Driver matching service failure prevents new ride assignments" },
+    { "type": "network_partition", "description": "Location service lag causes stale driver positions" }
+  ],
+  "rubric": [
+    { "id": "has_lb", "description": "Load balancer for traffic distribution", "points": 10, "rule": "hasNodeType:load-balancer" },
+    { "id": "has_cache", "description": "Cache for real-time location data (geospatial index)", "points": 15, "rule": "hasNodeType:redis-cache" },
+    { "id": "has_queue", "description": "Message queue for ride matching and location updates", "points": 10, "rule": "hasNodeType:message-queue" },
+    { "id": "has_db", "description": "Database for ride history and user data", "points": 10, "rule": "hasNodeType:postgresql|mongodb" },
+    { "id": "has_worker", "description": "Workers for matching engine and ETA computation", "points": 10, "rule": "hasNodeType:worker" },
+    { "id": "no_spof", "description": "No single point of failure", "points": 20, "rule": "noSPOF" },
+    { "id": "multi_server", "description": "Multiple API server instances", "points": 10, "rule": "hasMultipleReplicas:api-server" },
+    { "id": "matching_pipeline", "description": "Ride request flows: API → Queue → Worker", "points": 15, "rule": "hasPath:api-server->message-queue->worker" }
+  ],
+  "hints": [
+    "Driver locations change every few seconds — Redis with geospatial commands (GEOADD/GEORADIUS) is ideal for real-time proximity queries",
+    "A message queue decouples ride requests from the matching engine, enabling async processing under surge load",
+    "Workers handle the CPU-intensive matching and ETA calculations — scale them independently from API servers",
+    "What happens during surge? More ride requests than available drivers requires a queue to buffer and prioritize",
+    "Location data is write-heavy and ephemeral — keep it in cache, persist ride history to the database"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "id": "video-streaming",
+  "title": "Design a Video Streaming Platform",
+  "description": "Design a YouTube-like video streaming platform supporting upload, transcoding, and playback. Handle 50M daily active users with 500 hours of video uploaded per minute and less than 2s playback start latency.",
+  "difficulty": "hard",
+  "tags": ["streaming", "transcoding", "CDN", "blob-storage"],
+  "constraints": {
+    "dailyActiveUsers": 50000000,
+    "readWriteRatio": "100:1",
+    "latencyP99": 2000,
+    "uptime": 99.99
+  },
+  "scenarios": [
+    { "type": "traffic_spike", "multiplier": 20, "description": "Viral video causes 20x spike in streaming requests" },
+    { "type": "node_failure", "target": "worker", "description": "Transcoding workers backlog causes upload processing delays" },
+    { "type": "cache_stampede", "description": "CDN cache miss storm for popular video segments" }
+  ],
+  "rubric": [
+    { "id": "has_cdn", "description": "CDN for low-latency video delivery", "points": 15, "rule": "hasNodeType:cdn" },
+    { "id": "has_blob", "description": "Blob storage for video files", "points": 15, "rule": "hasNodeType:blob-storage" },
+    { "id": "has_queue", "description": "Queue for transcode pipeline", "points": 10, "rule": "hasNodeType:message-queue" },
+    { "id": "has_worker", "description": "Workers for video transcoding", "points": 10, "rule": "hasNodeType:worker" },
+    { "id": "has_cache", "description": "Cache for video metadata", "points": 10, "rule": "hasNodeType:redis-cache" },
+    { "id": "has_db", "description": "Database for video metadata and user data", "points": 5, "rule": "hasNodeType:postgresql|mongodb" },
+    { "id": "no_spof", "description": "No single point of failure", "points": 15, "rule": "noSPOF" },
+    { "id": "has_lb", "description": "Load balancer for API traffic", "points": 5, "rule": "hasNodeType:load-balancer" },
+    { "id": "transcode_pipeline", "description": "Upload → Queue → Worker transcode pipeline", "points": 10, "rule": "hasPath:api-server->message-queue->worker" },
+    { "id": "read_replicas", "description": "Database read replicas for metadata reads", "points": 5, "rule": "hasReadReplicas" }
+  ],
+  "hints": [
+    "Video files are large — use blob storage (S3) for raw and transcoded files, not your database",
+    "A CDN serves video segments from edge locations close to viewers for low-latency playback",
+    "Transcoding is CPU-intensive and async — use a queue + worker pool so uploads don't block",
+    "Cache hot video metadata in Redis to avoid database load on popular videos",
+    "Multiple output formats (720p, 1080p, 4K) mean each upload generates several transcode jobs"
+  ]
+}

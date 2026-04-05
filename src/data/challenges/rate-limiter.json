@@ -1,0 +1,33 @@
+{
+  "id": "rate-limiter",
+  "title": "Design a Rate Limiter",
+  "description": "Design an API rate limiting service that can throttle requests per user or IP address. The system should handle 500M requests per day with less than 10ms overhead per request and 99.999% uptime.",
+  "difficulty": "easy",
+  "tags": ["rate-limiting", "distributed", "counting"],
+  "constraints": {
+    "dailyActiveUsers": 500000000,
+    "readWriteRatio": "10:1",
+    "latencyP99": 10,
+    "uptime": 99.999
+  },
+  "scenarios": [
+    { "type": "traffic_spike", "multiplier": 5, "description": "Burst traffic from a botnet causes 5x request volume" },
+    { "type": "node_failure", "target": "redis-cache", "description": "Distributed counter node goes down causing inconsistency" },
+    { "type": "cache_stampede", "description": "Token bucket counters expire simultaneously under heavy load" }
+  ],
+  "rubric": [
+    { "id": "has_gateway", "description": "API gateway enforces rate limits", "points": 15, "rule": "hasNodeType:api-gateway" },
+    { "id": "has_cache", "description": "In-memory cache for token counters (Redis)", "points": 20, "rule": "hasNodeType:redis-cache" },
+    { "id": "has_lb", "description": "Load balancer distributes traffic", "points": 10, "rule": "hasNodeType:load-balancer" },
+    { "id": "no_spof", "description": "No single point of failure on critical path", "points": 20, "rule": "noSPOF" },
+    { "id": "multi_server", "description": "Multiple API server instances", "points": 10, "rule": "hasMultipleReplicas:api-server" },
+    { "id": "has_db", "description": "Persistent storage for rate limit rules and analytics", "points": 10, "rule": "hasNodeType:postgresql|mongodb" },
+    { "id": "correct_flow", "description": "Request flows through LB → Gateway → Cache", "points": 15, "rule": "hasPath:load-balancer->api-gateway->redis-cache" }
+  ],
+  "hints": [
+    "A token bucket or sliding window algorithm can enforce per-user rate limits efficiently",
+    "Redis is ideal for atomic counter operations with TTL-based expiry",
+    "An API gateway in front of your servers can reject excess traffic before it reaches the backend",
+    "What happens if your rate-limit counter store goes down? Consider sentinel or cluster mode for HA"
+  ]
+}
