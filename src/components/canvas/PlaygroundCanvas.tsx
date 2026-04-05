@@ -7,6 +7,7 @@ import {
   BackgroundVariant,
   Controls,
   MiniMap,
+  useReactFlow,
   type NodeTypes,
   type EdgeTypes,
 } from "@xyflow/react";
@@ -35,6 +36,7 @@ export function PlaygroundCanvas() {
     deleteSelected,
     setSelectedNode,
   } = usePlaygroundStore();
+  const { screenToFlowPosition } = useReactFlow();
 
   const handleDrop = useCallback(
     (event: React.DragEvent<HTMLDivElement>) => {
@@ -42,15 +44,14 @@ export function PlaygroundCanvas() {
       const typeId = event.dataTransfer.getData("application/reactflow") as ComponentTypeId;
       if (!typeId) return;
 
-      const bounds = event.currentTarget.getBoundingClientRect();
-      const position = {
-        x: event.clientX - bounds.left,
-        y: event.clientY - bounds.top,
-      };
+      const position = screenToFlowPosition({
+        x: event.clientX,
+        y: event.clientY,
+      });
 
       addNode(typeId, position);
     },
-    [addNode]
+    [addNode, screenToFlowPosition]
   );
 
   const handleDragOver = useCallback((event: React.DragEvent<HTMLDivElement>) => {

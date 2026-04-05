@@ -66,7 +66,7 @@ export function ChallengeBrief({ challenge }: Props) {
           <ConstraintRow label="DAU" value={formatNumber(challenge.constraints.dailyActiveUsers)} />
           <ConstraintRow label="R/W Ratio" value={parseRatio(challenge.constraints.readWriteRatio)} />
           <ConstraintRow label="P99 Latency" value={`${challenge.constraints.latencyP99}ms`} />
-          <ConstraintRow label="Uptime SLA" value={`${(challenge.constraints.uptime * 100).toFixed(2)}%`} />
+          <ConstraintRow label="Uptime SLA" value={`${challenge.constraints.uptime}%`} />
         </div>
       </div>
 

@@ -228,7 +228,11 @@ export function computeEffectiveThroughput(
   node: Node<ComponentNodeData>
 ): number {
   const def = COMPONENT_MAP.get(node.data.typeId);
-  const baseThroughput = def?.defaultThroughput ?? 1000;
+  const configThroughput = node.data.config.throughput;
+  const baseThroughput =
+    typeof configThroughput === "number"
+      ? configThroughput
+      : (def?.defaultThroughput ?? 1000);
   const replicas = getEffectiveReplicas(node);
   return baseThroughput * replicas;
 }
