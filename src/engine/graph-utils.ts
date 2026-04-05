@@ -204,9 +204,38 @@ function bfsReachable(
 
 /**
  * Gets effective replica count for a node.
+ * Accounts for different redundancy mechanisms per component type:
+ * - CDN: inherently distributed across regions (regions > 1 = redundant)
+ * - Load Balancer: typically deployed as HA pair (layer config implies redundancy)
+ * - Redis: sentinel mode provides HA failover
+ * - Others: use replicas, replicaSetSize, or 1 + readReplicas
  */
 function getEffectiveReplicas(node: Node<ComponentNodeData>): number {
   const config = node.data.config;
+  const typeId = node.data.typeId;
+
+  // CDN is inherently multi-region
+  if (typeId === "cdn") {
+    const regions = typeof config.regions === "number" ? config.regions : 1;
+    return regions > 1 ? regions : 1;
+  }
+
+  // Load Balancer — in real deployments LBs run as HA pairs.
+  // Treat as redundant (not SPOF) since they're a managed infra component.
+  if (typeId === "load-balancer") {
+    return 2;
+  }
+
+  // Redis with sentinel enabled = HA
+  if (typeId === "redis-cache" && config.sentinel === true) {
+    return 2;
+  }
+
+  // Blob storage with standard redundancy = multi-AZ
+  if (typeId === "blob-storage" && config.redundancy === "standard") {
+    return 3;
+  }
+
   if (typeof config.replicas === "number" && config.replicas > 0) {
     return config.replicas;
   }

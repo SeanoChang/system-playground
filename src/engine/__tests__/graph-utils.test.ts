@@ -134,15 +134,16 @@ describe("findSPOFs", () => {
   });
 
   it("detects entry node with single instance as SPOF", () => {
+    // Use api-gateway instead of load-balancer (LB is treated as HA by default)
     const nodes = [
-      makeNode("lb", "load-balancer"),
+      makeNode("gw", "api-gateway"),
       makeNode("api", "api-server", { replicas: 3 }),
       makeNode("db", "postgresql"),
     ];
-    const edges: Edge[] = [makeEdge("lb", "api"), makeEdge("api", "db")];
+    const edges: Edge[] = [makeEdge("gw", "api"), makeEdge("api", "db")];
     const spofs = findSPOFs(nodes, edges);
-    // lb is an entry node with only 1 instance of type "load-balancer"
-    expect(spofs).toContain("lb");
+    // gw is an entry node with only 1 instance and no replicas config
+    expect(spofs).toContain("gw");
   });
 
   it("returns empty for well-connected graph with redundancy", () => {
@@ -190,9 +191,24 @@ describe("computeEffectiveThroughput", () => {
   });
 
   it("falls back to default throughput with no replica config", () => {
+    // LB now returns replicas=2 (HA pair), so throughput = 100000 * 2
     const node = makeNode("lb", "load-balancer");
     const throughput = computeEffectiveThroughput(node);
-    expect(throughput).toBe(100000);
+    expect(throughput).toBe(200000);
+  });
+
+  it("treats CDN with multiple regions as redundant", () => {
+    const node = makeNode("cdn", "cdn", { regions: 5 });
+    const throughput = computeEffectiveThroughput(node);
+    // CDN defaultThroughput=500000, regions=5
+    expect(throughput).toBe(2500000);
+  });
+
+  it("treats Redis with sentinel as HA (2 replicas)", () => {
+    const node = makeNode("cache", "redis-cache", { sentinel: true });
+    const throughput = computeEffectiveThroughput(node);
+    // Redis defaultThroughput=100000, sentinel=true → 2 replicas
+    expect(throughput).toBe(200000);
   });
 });
 

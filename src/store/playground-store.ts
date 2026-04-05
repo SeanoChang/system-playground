@@ -159,12 +159,27 @@ export const usePlaygroundStore = create<PlaygroundState>((set, get) => ({
   },
 
   deleteSelected: () => {
-    const { selectedNodeId, nodes, edges } = get();
-    if (!selectedNodeId) return;
+    const { nodes, edges } = get();
+
+    // Collect all selected node IDs (React Flow marks nodes with .selected)
+    const selectedIds = new Set(
+      nodes.filter((n) => n.selected).map((n) => n.id)
+    );
+
+    // Also include the single selectedNodeId as fallback
+    const { selectedNodeId } = get();
+    if (selectedNodeId) selectedIds.add(selectedNodeId);
+
+    if (selectedIds.size === 0) return;
+
+    // Also delete selected edges
     set({
-      nodes: nodes.filter((n) => n.id !== selectedNodeId),
+      nodes: nodes.filter((n) => !selectedIds.has(n.id)),
       edges: edges.filter(
-        (e) => e.source !== selectedNodeId && e.target !== selectedNodeId
+        (e) =>
+          !selectedIds.has(e.source) &&
+          !selectedIds.has(e.target) &&
+          !e.selected
       ),
       selectedNodeId: null,
     });
