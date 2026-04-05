@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+:root {
+  /* Backgrounds */
+  --bg-primary: #1e1e1e;
+  --bg-secondary: #2c2c2c;
+  --bg-tertiary: #3a3a3a;
+
+  /* Borders */
+  --border-default: #444444;
+  --border-subtle: #333333;
+  --border-hover: #666666;
+
+  /* Text */
+  --text-primary: #e0e0e0;
+  --text-secondary: #999999;
+  --text-tertiary: #666666;
+
+  /* Accent — Network */
+  --accent-blue: #4d90fe;
+  --accent-blue-dim: rgba(77, 144, 254, 0.15);
+
+  /* Accent — Compute */
+  --accent-green: #34c759;
+  --accent-green-dim: rgba(52, 199, 89, 0.15);
+
+  /* Accent — Storage */
+  --accent-orange: #ff9f0a;
+  --accent-orange-dim: rgba(255, 159, 10, 0.15);
+
+  /* Accent — Messaging */
+  --accent-purple: #af82ff;
+  --accent-purple-dim: rgba(175, 130, 255, 0.15);
+
+  /* Accent — Errors */
+  --accent-red: #ff453a;
+  --accent-red-dim: rgba(255, 69, 58, 0.15);
+}
+
+body {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+/* React Flow overrides for dark theme */
+.react-flow__background {
+  background: var(--bg-secondary) !important;
+}
+
+.react-flow__minimap {
+  background: var(--bg-tertiary) !important;
+}
+
+.react-flow__controls button {
+  background: var(--bg-tertiary) !important;
+  border-color: var(--border-default) !important;
+  color: var(--text-primary) !important;
+  fill: var(--text-primary) !important;
+}
