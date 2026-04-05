@@ -3,7 +3,18 @@
 import { motion } from "framer-motion";
 import { useSimulationStore } from "@/store/simulation-store";
 
-export function ScorePanel() {
+const SCENARIO_SUGGESTIONS: Record<string, string> = {
+  traffic_spike: "Add more server replicas or increase throughput per instance to handle the spike",
+  node_failure: "Add redundancy — read replicas for databases, sentinel for Redis, or multiple instances",
+  cache_stampede: "Enable cache sentinel/HA and consider TTL jitter to prevent simultaneous expiration",
+  network_partition: "Add redundant paths between components so traffic can reroute during partitions",
+};
+
+interface ScorePanelProps {
+  onShowBrief?: () => void;
+}
+
+export function ScorePanel({ onShowBrief }: ScorePanelProps) {
   const result = useSimulationStore((s) => s.result);
 
   if (result === null) return null;
@@ -27,8 +38,25 @@ export function ScorePanel() {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25, ease: "easeOut" }}
-      className="w-[260px] bg-[var(--bg-secondary)] border border-[var(--border-default)] rounded-lg overflow-hidden flex flex-col"
+      className="w-[260px] flex-shrink-0 overflow-y-auto flex flex-col"
+      style={{
+        background: "var(--bg-secondary)",
+        borderLeft: "1px solid var(--border-default)",
+      }}
     >
+      {/* ── Back to Brief ─────────────────────────────── */}
+      {onShowBrief && (
+        <div className="px-4 py-2 border-b border-[var(--border-subtle)]">
+          <button
+            onClick={onShowBrief}
+            className="text-[12px] font-medium transition-opacity hover:opacity-80"
+            style={{ color: "var(--accent-blue)" }}
+          >
+            &larr; Challenge Brief
+          </button>
+        </div>
+      )}
+
       {/* ── Score Header ─────────────────────────────── */}
       <div className="px-4 py-3 border-b border-[var(--border-subtle)]">
         <div
@@ -131,6 +159,14 @@ export function ScorePanel() {
                   >
                     {sr.description}
                   </span>
+                  {!sr.passed && SCENARIO_SUGGESTIONS[sr.scenario.type] && (
+                    <span
+                      className="text-[10px] leading-[1.4] pl-2 mt-0.5 italic"
+                      style={{ color: "var(--accent-blue)" }}
+                    >
+                      Tip: {SCENARIO_SUGGESTIONS[sr.scenario.type]}
+                    </span>
+                  )}
                 </div>
               </li>
             );

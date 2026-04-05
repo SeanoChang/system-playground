@@ -1,6 +1,6 @@
 import { CHALLENGES } from "@/data/challenges";
 import { Header } from "@/components/ui/Header";
-import { ChallengeCard } from "@/components/ui/ChallengeCard";
+import { ChallengeGrid } from "@/components/ui/ChallengeGrid";
 
 export default function Home() {
   return (
@@ -16,11 +16,7 @@ export default function Home() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {CHALLENGES.map((challenge) => (
-            <ChallengeCard key={challenge.id} challenge={challenge} />
-          ))}
-        </div>
+        <ChallengeGrid challenges={CHALLENGES} />
       </main>
     </div>
   );
