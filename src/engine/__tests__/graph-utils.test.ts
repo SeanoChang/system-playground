@@ -133,17 +133,17 @@ describe("findSPOFs", () => {
     expect(spofs).not.toContain("api");
   });
 
-  it("detects entry node with single instance as SPOF", () => {
-    // Use api-gateway instead of load-balancer (LB is treated as HA by default)
+  it("detects exit node with single instance as SPOF", () => {
+    // PostgreSQL with 0 read replicas = 1 effective instance, and it's the exit node
     const nodes = [
-      makeNode("gw", "api-gateway"),
+      makeNode("lb", "load-balancer"),
       makeNode("api", "api-server", { replicas: 3 }),
-      makeNode("db", "postgresql"),
+      makeNode("db", "postgresql", { readReplicas: 0 }),
     ];
-    const edges: Edge[] = [makeEdge("gw", "api"), makeEdge("api", "db")];
+    const edges: Edge[] = [makeEdge("lb", "api"), makeEdge("api", "db")];
     const spofs = findSPOFs(nodes, edges);
-    // gw is an entry node with only 1 instance and no replicas config
-    expect(spofs).toContain("gw");
+    // db is an exit node with 1 effective replica (1 + 0 readReplicas)
+    expect(spofs).toContain("db");
   });
 
   it("returns empty for well-connected graph with redundancy", () => {

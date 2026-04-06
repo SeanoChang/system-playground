@@ -236,6 +236,18 @@ function getEffectiveReplicas(node: Node<ComponentNodeData>): number {
     return 3;
   }
 
+  // Message Queue — Kafka/RabbitMQ/SQS are inherently distributed.
+  // Partitions > 1 implies a cluster, which provides redundancy.
+  if (typeId === "message-queue") {
+    const partitions = typeof config.partitions === "number" ? config.partitions : 1;
+    return partitions > 1 ? 2 : 1;
+  }
+
+  // API Gateway — managed service, inherently HA (like LB)
+  if (typeId === "api-gateway") {
+    return 2;
+  }
+
   if (typeof config.replicas === "number" && config.replicas > 0) {
     return config.replicas;
   }
