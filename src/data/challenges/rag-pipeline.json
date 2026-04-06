@@ -1,0 +1,35 @@
+{
+  "id": "rag-pipeline",
+  "title": "Design a RAG System",
+  "description": "Design a Retrieval-Augmented Generation (RAG) pipeline for a knowledge-base Q&A product. Users ask questions, the system retrieves relevant documents from a vector store, and generates answers using an LLM. Support document ingestion, chunking, embedding, indexing, retrieval, and generation.",
+  "difficulty": "hard",
+  "tags": ["RAG", "embeddings", "vector-search", "LLM", "retrieval"],
+  "constraints": {
+    "dailyActiveUsers": 5000000,
+    "readWriteRatio": "10:1",
+    "latencyP99": 3000,
+    "uptime": 99.9
+  },
+  "scenarios": [
+    { "type": "traffic_spike", "multiplier": 5, "description": "Product launch causes 5x spike in query volume" },
+    { "type": "node_failure", "target": "redis-cache", "description": "Embedding cache goes down, all queries hit vector store directly" },
+    { "type": "cache_stampede", "description": "Popular document re-indexed, cached embeddings invalidated simultaneously" }
+  ],
+  "rubric": [
+    { "id": "has_lb", "description": "Load balancer for query distribution", "points": 5, "rule": "hasNodeType:load-balancer" },
+    { "id": "has_api", "description": "API server for query orchestration", "points": 10, "rule": "hasNodeType:api-server" },
+    { "id": "has_cache", "description": "Redis cache for embedding and query caching", "points": 15, "rule": "hasNodeType:redis-cache" },
+    { "id": "has_queue", "description": "Message queue for ingestion pipeline", "points": 15, "rule": "hasNodeType:message-queue" },
+    { "id": "has_workers", "description": "Workers for embedding generation and LLM inference", "points": 15, "rule": "hasNodeType:worker" },
+    { "id": "has_blob", "description": "Blob storage for document store", "points": 10, "rule": "hasNodeType:blob-storage" },
+    { "id": "has_db", "description": "Database for metadata and vector index", "points": 10, "rule": "hasNodeType:postgresql|mongodb" },
+    { "id": "no_spof", "description": "No single point of failure", "points": 10, "rule": "noSPOF" },
+    { "id": "ingestion_path", "description": "Ingestion path from API through queue to workers", "points": 10, "rule": "hasPath:api-server->message-queue->worker" }
+  ],
+  "hints": [
+    "Document ingestion is async — users upload, then workers chunk, embed, and index",
+    "Query path: retrieve cached embeddings → vector similarity search → LLM generation",
+    "Embedding generation is CPU/GPU intensive — decouple from the serving path with a queue",
+    "Cache hot embeddings in Redis to avoid recomputing on every query"
+  ]
+}

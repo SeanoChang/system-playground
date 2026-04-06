@@ -1,0 +1,34 @@
+{
+  "id": "ml-training-pipeline",
+  "title": "Design a Distributed ML Training Pipeline",
+  "description": "Design a distributed ML training pipeline that handles experiment tracking, hyperparameter tuning, distributed training across multiple workers, model checkpointing, and artifact management. Support training jobs from small notebooks to large multi-GPU distributed runs.",
+  "difficulty": "hard",
+  "tags": ["distributed-training", "experiment-tracking", "hyperparameter-tuning", "GPU-scheduling"],
+  "constraints": {
+    "dailyActiveUsers": 500000,
+    "readWriteRatio": "1:10",
+    "latencyP99": 30000,
+    "uptime": 99.9
+  },
+  "scenarios": [
+    { "type": "traffic_spike", "multiplier": 5, "description": "End-of-quarter deadline causes 5x spike in training job submissions" },
+    { "type": "node_failure", "target": "blob-storage", "description": "Model checkpoint storage goes down mid-training" },
+    { "type": "node_failure", "target": "message-queue", "description": "Job scheduler queue goes down" }
+  ],
+  "rubric": [
+    { "id": "has_lb", "description": "Load balancer for training API traffic", "points": 5, "rule": "hasNodeType:load-balancer" },
+    { "id": "has_api", "description": "API server for training API and dashboard backend", "points": 10, "rule": "hasNodeType:api-server" },
+    { "id": "has_queue", "description": "Message queue for job scheduling", "points": 20, "rule": "hasNodeType:message-queue" },
+    { "id": "has_workers", "description": "Training workers and GPU nodes", "points": 20, "rule": "hasNodeType:worker" },
+    { "id": "has_blob", "description": "Blob storage for model checkpoints, datasets, artifacts", "points": 15, "rule": "hasNodeType:blob-storage" },
+    { "id": "has_cache", "description": "Redis cache for job status and experiment metadata", "points": 10, "rule": "hasNodeType:redis-cache" },
+    { "id": "has_db", "description": "Database for experiment tracking", "points": 10, "rule": "hasNodeType:postgresql|mongodb" },
+    { "id": "no_spof", "description": "No single point of failure", "points": 10, "rule": "noSPOF" }
+  ],
+  "hints": [
+    "Training jobs are long-running — the scheduler needs to handle preemption and resumption",
+    "Checkpoints go to blob storage so training can resume after worker failure",
+    "The job queue prioritizes jobs and matches them to available GPU workers",
+    "Experiment tracking writes metrics at high frequency — buffer in Redis, batch-write to DB"
+  ]
+}

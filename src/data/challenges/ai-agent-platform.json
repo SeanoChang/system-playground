@@ -1,0 +1,35 @@
+{
+  "id": "ai-agent-platform",
+  "title": "Design an AI Agent Orchestration Platform",
+  "description": "Design a platform that orchestrates AI agents capable of multi-step reasoning, tool use, and collaboration. Agents can call external APIs, query databases, execute code, and delegate to sub-agents. Support agent memory, conversation state, concurrent tool execution, and observability.",
+  "difficulty": "hard",
+  "tags": ["AI-agents", "orchestration", "tool-use", "multi-step", "LLM"],
+  "constraints": {
+    "dailyActiveUsers": 2000000,
+    "readWriteRatio": "1:1",
+    "latencyP99": 10000,
+    "uptime": 99.9
+  },
+  "scenarios": [
+    { "type": "traffic_spike", "multiplier": 5, "description": "Viral demo causes 5x spike in agent conversations" },
+    { "type": "node_failure", "target": "message-queue", "description": "Task queue goes down, agents can't dispatch tool calls" },
+    { "type": "network_partition", "description": "Network split between agent orchestrator and tool execution workers" }
+  ],
+  "rubric": [
+    { "id": "has_lb", "description": "Load balancer for agent API traffic", "points": 5, "rule": "hasNodeType:load-balancer" },
+    { "id": "has_api", "description": "API server for agent orchestration layer", "points": 15, "rule": "hasNodeType:api-server" },
+    { "id": "has_cache", "description": "Redis cache for conversation state and agent memory", "points": 15, "rule": "hasNodeType:redis-cache" },
+    { "id": "has_queue", "description": "Message queue for tool call dispatch", "points": 15, "rule": "hasNodeType:message-queue" },
+    { "id": "has_workers", "description": "Workers for tool execution", "points": 15, "rule": "hasNodeType:worker" },
+    { "id": "has_db", "description": "Database for conversation history and agent configs", "points": 10, "rule": "hasNodeType:postgresql|mongodb" },
+    { "id": "has_blob", "description": "Blob storage for code sandbox artifacts and file outputs", "points": 5, "rule": "hasNodeType:blob-storage" },
+    { "id": "no_spof", "description": "No single point of failure", "points": 15, "rule": "noSPOF" },
+    { "id": "dispatch_path", "description": "Tool dispatch path from API through queue to workers", "points": 5, "rule": "hasPath:api-server->message-queue->worker" }
+  ],
+  "hints": [
+    "Agents are stateful — they need memory across conversation turns. Redis is fast for this.",
+    "Tool calls are async — dispatch to a queue, workers execute, results flow back",
+    "Sub-agent delegation is recursive — agent A queues a task for agent B via the same pipeline",
+    "Observability is critical — every LLM call, tool execution, and decision needs logging"
+  ]
+}

@@ -250,4 +250,156 @@ export const SOLUTIONS: Record<string, ChallengeSolution> = {
       { from: 7, to: 8 },  // Workers → DB
     ],
   },
+
+  /**
+   * ML/AI Infrastructure Challenges
+   *
+   * Throughput math:
+   * - ML Serving: 30M DAU → ~3,472 base, spike 10x = ~34,720 RPS
+   * - RAG Pipeline: 5M DAU → ~579 base, spike 5x = ~2,894 RPS
+   * - Feature Store: 20M DAU → ~2,315 base, spike 10x = ~23,148 RPS
+   * - AI Agent Platform: 2M DAU → ~231 base, spike 5x = ~1,157 RPS
+   * - ML Training Pipeline: 500K DAU → ~58 base, spike 5x = ~289 RPS
+   */
+
+  "ml-serving": {
+    nodes: [
+      // 0: Load Balancer
+      { typeId: "load-balancer", x: 60, y: 120, config: { algorithm: "round-robin", layer: "L7", healthCheckInterval: 5 } },
+      // 1: API Gateway — rate limiting inference endpoints
+      { typeId: "api-gateway", x: 380, y: 120, config: { rateLimit: 100000, authEnabled: true } },
+      // 2: API Servers — 8 replicas × 5K = 40K capacity (handles 10x spike of ~35K)
+      { typeId: "api-server", x: 700, y: 120, config: { replicas: 8, stateless: true, throughput: 5000 } },
+      // 3: Redis Cache — model metadata + feature cache, sentinel HA
+      { typeId: "redis-cache", x: 1020, y: 0, config: { evictionPolicy: "lfu", ttl: 300, memory: 64, sentinel: true, ttlJitter: true, persistence: "aof" } },
+      // 4: Message Queue — async batch inference pipeline
+      { typeId: "message-queue", x: 1020, y: 240, config: { queueType: "kafka", partitions: 16, retentionHours: 24 } },
+      // 5: Workers — inference workers (GPU), 70 replicas × 500 = 35K capacity
+      { typeId: "worker", x: 1340, y: 240, config: { replicas: 70, concurrency: 4, retryPolicy: "exponential" } },
+      // 6: Blob Storage — model registry (weights, artifacts)
+      { typeId: "blob-storage", x: 1340, y: 0, config: { redundancy: "standard", maxObjectSizeMB: 10000, accessPattern: "standard" } },
+    ],
+    edges: [
+      { from: 0, to: 1 }, // LB → Gateway
+      { from: 1, to: 2 }, // Gateway → API
+      { from: 2, to: 3 }, // API → Cache (model metadata reads)
+      { from: 2, to: 4 }, // API → Queue (batch inference)
+      { from: 3, to: 6 }, // Cache → Blob (cache miss → model registry)
+      { from: 4, to: 5 }, // Queue → Workers
+      { from: 5, to: 6 }, // Workers → Blob (load model weights)
+    ],
+  },
+
+  "rag-pipeline": {
+    nodes: [
+      // 0: Load Balancer
+      { typeId: "load-balancer", x: 60, y: 120, config: { algorithm: "round-robin", layer: "L7", healthCheckInterval: 10 } },
+      // 1: API Servers — 6 replicas × 500 = 3K capacity (handles 5x spike of ~2.9K)
+      { typeId: "api-server", x: 380, y: 120, config: { replicas: 6, stateless: true, throughput: 500 } },
+      // 2: Redis Cache — embedding/query cache
+      { typeId: "redis-cache", x: 700, y: 0, config: { evictionPolicy: "lfu", ttl: 1800, memory: 64, sentinel: true, ttlJitter: true, persistence: "aof" } },
+      // 3: Message Queue — ingestion pipeline (chunk, embed, index)
+      { typeId: "message-queue", x: 700, y: 240, config: { queueType: "kafka", partitions: 12, retentionHours: 72 } },
+      // 4: Workers — embedding generation + LLM inference, 6 replicas × 500 = 3K
+      { typeId: "worker", x: 1020, y: 240, config: { replicas: 6, concurrency: 8, retryPolicy: "exponential" } },
+      // 5: Blob Storage — document store (raw files, PDFs)
+      { typeId: "blob-storage", x: 1340, y: 240, config: { redundancy: "standard", maxObjectSizeMB: 500, accessPattern: "standard" } },
+      // 6: PostgreSQL — metadata + vector index
+      { typeId: "postgresql", x: 1340, y: 0, config: { readReplicas: 3, sharding: false, storage: 1000, maxConnections: 2000, replicationMode: "async" } },
+    ],
+    edges: [
+      { from: 0, to: 1 }, // LB → API
+      { from: 1, to: 2 }, // API → Cache (embedding cache for queries)
+      { from: 1, to: 3 }, // API → Queue (document ingestion)
+      { from: 3, to: 4 }, // Queue → Workers (chunk, embed, index)
+      { from: 4, to: 5 }, // Workers → Blob (store processed docs)
+      { from: 4, to: 6 }, // Workers → DB (write embeddings + metadata)
+      { from: 2, to: 6 }, // Cache → DB (cache miss → vector search)
+    ],
+  },
+
+  "feature-store": {
+    nodes: [
+      // 0: Load Balancer
+      { typeId: "load-balancer", x: 60, y: 120, config: { algorithm: "round-robin", layer: "L7", healthCheckInterval: 5 } },
+      // 1: API Servers — 10 replicas × 2500 = 25K capacity (handles 10x spike of ~23K)
+      { typeId: "api-server", x: 380, y: 120, config: { replicas: 10, stateless: true, throughput: 2500 } },
+      // 2: Redis Cache — online feature store (sub-10ms serving)
+      { typeId: "redis-cache", x: 700, y: 0, config: { evictionPolicy: "lfu", ttl: 600, memory: 128, sentinel: true, ttlJitter: true, persistence: "aof" } },
+      // 3: Message Queue — event stream for feature computation
+      { typeId: "message-queue", x: 700, y: 240, config: { queueType: "kafka", partitions: 16, retentionHours: 48 } },
+      // 4: Workers — batch + streaming feature computation, 48 replicas × 500 = 24K
+      { typeId: "worker", x: 1020, y: 240, config: { replicas: 48, concurrency: 20, retryPolicy: "exponential" } },
+      // 5: PostgreSQL — feature metadata + offline feature store
+      { typeId: "postgresql", x: 1340, y: 120, config: { readReplicas: 3, sharding: true, storage: 2000, maxConnections: 3000, replicationMode: "async" } },
+      // 6: Blob Storage — batch feature datasets
+      { typeId: "blob-storage", x: 1340, y: 320, config: { redundancy: "standard", maxObjectSizeMB: 5000, accessPattern: "standard" } },
+    ],
+    edges: [
+      { from: 0, to: 1 }, // LB → API
+      { from: 1, to: 2 }, // API → Redis (online feature reads)
+      { from: 1, to: 3 }, // API → Queue (event ingestion)
+      { from: 3, to: 4 }, // Queue → Workers (feature computation)
+      { from: 4, to: 2 }, // Workers → Redis (write computed features to online store)
+      { from: 4, to: 5 }, // Workers → DB (write to offline store + metadata)
+      { from: 2, to: 5 }, // Redis → DB (cache miss fallback)
+      { from: 4, to: 6 }, // Workers → Blob (batch feature datasets)
+    ],
+  },
+
+  "ai-agent-platform": {
+    nodes: [
+      // 0: Load Balancer
+      { typeId: "load-balancer", x: 60, y: 120, config: { algorithm: "least-connections", layer: "L7", healthCheckInterval: 10 } },
+      // 1: API Servers — 4 replicas × 300 = 1.2K capacity (handles 5x spike of ~1.2K)
+      { typeId: "api-server", x: 380, y: 120, config: { replicas: 4, stateless: true, throughput: 300 } },
+      // 2: Redis Cache — conversation state + agent memory
+      { typeId: "redis-cache", x: 700, y: 0, config: { evictionPolicy: "lru", ttl: 3600, memory: 32, sentinel: true, ttlJitter: true, persistence: "aof" } },
+      // 3: Message Queue — tool call dispatch queue
+      { typeId: "message-queue", x: 700, y: 240, config: { queueType: "kafka", partitions: 8, retentionHours: 48 } },
+      // 4: Workers — tool execution workers, 4 replicas × 500 = 2K capacity
+      { typeId: "worker", x: 1020, y: 240, config: { replicas: 4, concurrency: 10, retryPolicy: "exponential" } },
+      // 5: PostgreSQL — conversation history + agent configs
+      { typeId: "postgresql", x: 1340, y: 0, config: { readReplicas: 2, sharding: false, storage: 500, maxConnections: 1000, replicationMode: "async" } },
+      // 6: Blob Storage — code sandbox artifacts, file outputs
+      { typeId: "blob-storage", x: 1340, y: 240, config: { redundancy: "standard", maxObjectSizeMB: 1000, accessPattern: "standard" } },
+    ],
+    edges: [
+      { from: 0, to: 1 }, // LB → API
+      { from: 1, to: 2 }, // API → Redis (conversation state)
+      { from: 1, to: 3 }, // API → Queue (dispatch tool calls)
+      { from: 3, to: 4 }, // Queue → Workers (execute tools)
+      { from: 4, to: 5 }, // Workers → DB (log results)
+      { from: 4, to: 6 }, // Workers → Blob (store artifacts)
+      { from: 2, to: 5 }, // Redis → DB (persist conversation history)
+    ],
+  },
+
+  "ml-training-pipeline": {
+    nodes: [
+      // 0: Load Balancer
+      { typeId: "load-balancer", x: 60, y: 120, config: { algorithm: "round-robin", layer: "L7", healthCheckInterval: 10 } },
+      // 1: API Servers — 2 replicas × 200 = 400 capacity (handles 5x spike of ~289)
+      { typeId: "api-server", x: 380, y: 120, config: { replicas: 2, stateless: true, throughput: 200 } },
+      // 2: Redis Cache — job status cache, experiment metadata buffer
+      { typeId: "redis-cache", x: 700, y: 0, config: { evictionPolicy: "lru", ttl: 1800, memory: 16, sentinel: true, ttlJitter: true, persistence: "aof" } },
+      // 3: Message Queue — job scheduling queue
+      { typeId: "message-queue", x: 700, y: 240, config: { queueType: "kafka", partitions: 8, retentionHours: 168 } },
+      // 4: Workers — training workers / GPU nodes, 2 replicas × 500 = 1K capacity
+      { typeId: "worker", x: 1020, y: 240, config: { replicas: 2, concurrency: 4, retryPolicy: "exponential" } },
+      // 5: Blob Storage — model checkpoints, datasets, artifacts
+      { typeId: "blob-storage", x: 1340, y: 240, config: { redundancy: "standard", maxObjectSizeMB: 50000, accessPattern: "standard" } },
+      // 6: PostgreSQL — experiment tracking DB
+      { typeId: "postgresql", x: 1340, y: 0, config: { readReplicas: 2, sharding: false, storage: 1000, maxConnections: 1000, replicationMode: "async" } },
+    ],
+    edges: [
+      { from: 0, to: 1 }, // LB → API
+      { from: 1, to: 2 }, // API → Redis (job status reads)
+      { from: 1, to: 3 }, // API → Queue (submit training jobs)
+      { from: 3, to: 4 }, // Queue → Workers (dispatch jobs)
+      { from: 4, to: 5 }, // Workers → Blob (checkpoints, artifacts)
+      { from: 4, to: 6 }, // Workers → DB (metrics, experiment tracking)
+      { from: 2, to: 6 }, // Redis → DB (batch-write buffered metrics)
+    ],
+  },
 };

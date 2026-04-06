@@ -1,0 +1,36 @@
+{
+  "id": "ml-serving",
+  "title": "Design a Real-Time ML Inference Platform",
+  "description": "Design a real-time ML model serving platform that handles inference requests at low latency. Support model versioning, A/B testing, auto-scaling, and multi-model serving. Models range from lightweight classifiers to large transformer models.",
+  "difficulty": "medium",
+  "tags": ["inference", "model-serving", "low-latency", "auto-scaling"],
+  "constraints": {
+    "dailyActiveUsers": 30000000,
+    "readWriteRatio": "100:1",
+    "latencyP99": 50,
+    "uptime": 99.99
+  },
+  "scenarios": [
+    { "type": "traffic_spike", "multiplier": 10, "description": "New model goes viral, inference requests spike 10x" },
+    { "type": "node_failure", "target": "redis-cache", "description": "Model metadata cache goes down" },
+    { "type": "cache_stampede", "description": "Cache invalidation on model update causes stampede to model registry" }
+  ],
+  "rubric": [
+    { "id": "has_lb", "description": "Load balancer for inference traffic distribution", "points": 5, "rule": "hasNodeType:load-balancer" },
+    { "id": "has_gateway", "description": "API gateway for rate limiting inference endpoints", "points": 10, "rule": "hasNodeType:api-gateway" },
+    { "id": "has_api", "description": "API server for orchestration and routing", "points": 10, "rule": "hasNodeType:api-server" },
+    { "id": "has_cache", "description": "Redis cache for model metadata and feature cache", "points": 15, "rule": "hasNodeType:redis-cache" },
+    { "id": "has_workers", "description": "Inference workers for model serving", "points": 15, "rule": "hasNodeType:worker" },
+    { "id": "has_queue", "description": "Message queue for async batch inference", "points": 10, "rule": "hasNodeType:message-queue" },
+    { "id": "has_blob", "description": "Blob storage for model registry", "points": 10, "rule": "hasNodeType:blob-storage" },
+    { "id": "no_spof", "description": "No single point of failure", "points": 15, "rule": "noSPOF" },
+    { "id": "multi_api", "description": "Multiple API server instances", "points": 5, "rule": "hasMultipleReplicas:api-server" },
+    { "id": "cache_to_blob", "description": "Path from API server through cache to model registry", "points": 5, "rule": "hasPath:api-server->redis-cache->blob-storage" }
+  ],
+  "hints": [
+    "Model weights live in blob storage but predictions need sub-50ms latency — what sits in between?",
+    "Inference workers need GPUs — they're expensive. How do you avoid cold starts?",
+    "A/B testing requires routing different traffic percentages to different model versions",
+    "Batch inference requests can be queued while real-time requests need direct serving"
+  ]
+}

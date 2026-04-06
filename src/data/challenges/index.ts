@@ -7,6 +7,11 @@ import notificationSystem from "./notification-system.json";
 import videoStreaming from "./video-streaming.json";
 import rideSharing from "./ride-sharing.json";
 import eCommerce from "./e-commerce.json";
+import mlServing from "./ml-serving.json";
+import ragPipeline from "./rag-pipeline.json";
+import featureStore from "./feature-store.json";
+import aiAgentPlatform from "./ai-agent-platform.json";
+import mlTrainingPipeline from "./ml-training-pipeline.json";
 
 export const CHALLENGES: Challenge[] = [
   urlShortener as Challenge,
@@ -17,6 +22,11 @@ export const CHALLENGES: Challenge[] = [
   videoStreaming as Challenge,
   rideSharing as Challenge,
   eCommerce as Challenge,
+  mlServing as Challenge,
+  ragPipeline as Challenge,
+  featureStore as Challenge,
+  aiAgentPlatform as Challenge,
+  mlTrainingPipeline as Challenge,
 ];
 
 export const CHALLENGE_MAP = new Map(

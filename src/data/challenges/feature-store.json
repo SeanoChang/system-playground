@@ -1,0 +1,35 @@
+{
+  "id": "feature-store",
+  "title": "Design a Feature Store",
+  "description": "Design a feature store that serves pre-computed features to ML models in real-time (< 10ms) and supports batch feature computation pipelines. Features are computed from raw events, stored, and served at prediction time. Support feature versioning, point-in-time correctness, and feature sharing across teams.",
+  "difficulty": "medium",
+  "tags": ["feature-store", "real-time-serving", "batch-compute", "ML-infrastructure"],
+  "constraints": {
+    "dailyActiveUsers": 20000000,
+    "readWriteRatio": "100:1",
+    "latencyP99": 10,
+    "uptime": 99.99
+  },
+  "scenarios": [
+    { "type": "traffic_spike", "multiplier": 10, "description": "New model deployment causes 10x feature read spike" },
+    { "type": "node_failure", "target": "redis-cache", "description": "Online feature store cache goes down" },
+    { "type": "cache_stampede", "description": "Batch feature pipeline updates invalidate cached features" }
+  ],
+  "rubric": [
+    { "id": "has_lb", "description": "Load balancer for feature serving traffic", "points": 5, "rule": "hasNodeType:load-balancer" },
+    { "id": "has_api", "description": "API server for feature serving API", "points": 10, "rule": "hasNodeType:api-server" },
+    { "id": "has_cache", "description": "Redis cache as online feature store", "points": 20, "rule": "hasNodeType:redis-cache" },
+    { "id": "has_queue", "description": "Message queue for event stream and feature computation", "points": 15, "rule": "hasNodeType:message-queue" },
+    { "id": "has_workers", "description": "Workers for batch and streaming feature computation", "points": 15, "rule": "hasNodeType:worker" },
+    { "id": "has_db", "description": "Database for feature metadata and offline store", "points": 10, "rule": "hasNodeType:postgresql|mongodb" },
+    { "id": "has_blob", "description": "Blob storage for batch feature datasets", "points": 5, "rule": "hasNodeType:blob-storage" },
+    { "id": "no_spof", "description": "No single point of failure", "points": 15, "rule": "noSPOF" },
+    { "id": "multi_api", "description": "Multiple API server instances for HA", "points": 5, "rule": "hasMultipleReplicas:api-server" }
+  ],
+  "hints": [
+    "Online serving needs sub-10ms — only Redis/in-memory stores can do this",
+    "Batch features are pre-computed on schedule, streaming features update in real-time from events",
+    "The message queue carries raw events that trigger feature recomputation",
+    "Workers consume events, compute features, and write to both online (Redis) and offline (DB) stores"
+  ]
+}
