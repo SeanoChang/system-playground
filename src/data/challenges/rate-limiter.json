@@ -5,7 +5,7 @@
   "difficulty": "easy",
   "tags": ["rate-limiting", "distributed", "counting"],
   "constraints": {
-    "dailyActiveUsers": 500000000,
+    "dailyActiveUsers": 50000000,
     "readWriteRatio": "10:1",
     "latencyP99": 10,
     "uptime": 99.999

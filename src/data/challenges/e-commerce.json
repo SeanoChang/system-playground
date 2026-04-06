@@ -11,7 +11,7 @@
     "uptime": 99.99
   },
   "scenarios": [
-    { "type": "traffic_spike", "multiplier": 50, "description": "Flash sale causes 50x spike in product page and checkout traffic" },
+    { "type": "traffic_spike", "multiplier": 20, "description": "Flash sale causes 20x spike in product page and checkout traffic" },
     { "type": "node_failure", "target": "worker", "description": "Payment processing worker timeout delays order completion" },
     { "type": "cache_stampede", "description": "Inventory race condition causes overselling during flash sale" }
   ],

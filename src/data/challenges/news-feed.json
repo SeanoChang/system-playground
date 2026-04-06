@@ -11,7 +11,7 @@
     "uptime": 99.99
   },
   "scenarios": [
-    { "type": "traffic_spike", "multiplier": 20, "description": "Celebrity post causes 20x read spike on feed generation" },
+    { "type": "traffic_spike", "multiplier": 10, "description": "Celebrity post causes 10x read spike on feed generation" },
     { "type": "node_failure", "target": "redis-cache", "description": "Cache cluster loses a node" },
     { "type": "cache_stampede", "description": "Feed cache expires for millions of users simultaneously" },
     { "type": "network_partition", "description": "Cross-region partition affects feed consistency" }

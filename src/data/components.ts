@@ -163,7 +163,7 @@ export const COMPONENT_DEFINITIONS: ComponentDefinition[] = [
         type: "number",
         default: 1,
         min: 1,
-        max: 50,
+        max: 200,
         step: 1,
       },
       {
@@ -338,6 +338,13 @@ export const COMPONENT_DEFINITIONS: ComponentDefinition[] = [
       {
         key: "sentinel",
         label: "Sentinel (HA)",
+        section: "High Availability",
+        type: "toggle",
+        default: false,
+      },
+      {
+        key: "ttlJitter",
+        label: "TTL Jitter",
         section: "High Availability",
         type: "toggle",
         default: false,

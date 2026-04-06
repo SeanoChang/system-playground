@@ -60,9 +60,9 @@ describe("compile", () => {
     expect(result.structuralIssues.length).toBeGreaterThan(0);
     // Should fail some rubric items (no load balancer, SPOFs present, no cache)
     expect(result.totalScore).toBeLessThan(result.maxScore);
-    // Max score is 50
-    expect(result.maxScore).toBe(50);
-    // Should score at most 10 (only has DB)
+    // Max score = rubric(50) + scenario bonus(2 × floor(50*0.1) = 10) = 60
+    expect(result.maxScore).toBe(60);
+    // Should score at most 20 (only has DB = 10pts rubric, possibly some scenario bonus)
     expect(result.totalScore).toBeLessThanOrEqual(20);
   });
 
@@ -139,10 +139,11 @@ describe("compile", () => {
 
   it("compiles empty graph without error", () => {
     const result = compile([], [], testChallenge);
-    // noSPOF passes on empty graph (no SPOFs = 20 points)
-    // Other rules fail: no LB, no DB, no cache
-    expect(result.totalScore).toBe(20);
-    expect(result.maxScore).toBe(50);
+    // noSPOF passes on empty graph (20 pts rubric)
+    // traffic_spike passes on empty graph (no failing nodes) = 5 pts scenario bonus
+    // Other rules fail: no LB, no DB, no cache; node_failure scenario fails
+    expect(result.totalScore).toBe(25);
+    expect(result.maxScore).toBe(60);
     expect(result.structuralIssues).toEqual([]);
     // Scenarios fail (no nodes to handle traffic), so overall is "failing"
     expect(result.overallHealth).toBe("failing");

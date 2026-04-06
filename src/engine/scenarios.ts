@@ -64,17 +64,56 @@ function propagateLoad(
     queue.push({ nodeId: entry.id, load: perEntryLoad });
   }
 
+  const CACHE_HIT_RATE = 0.90;
+  // Minimum load threshold to stop propagation (prevents infinite loops in cyclic graphs)
+  const MIN_LOAD_THRESHOLD = 1;
+
   // BFS propagation
   while (queue.length > 0) {
     const { nodeId, load } = queue.shift()!;
+    // Stop propagating negligible load (handles cycles via natural decay)
+    if (load < MIN_LOAD_THRESHOLD) continue;
+
     const downstream = getNodeNeighbors(nodeId, edges, "downstream");
     if (downstream.length === 0) continue;
 
-    const perChildLoad = load / downstream.length;
+    const currentNode = nodes.find((n) => n.id === nodeId);
+    const isCacheNode = currentNode?.data.typeId === "redis-cache";
+
+    // Cache absorption: when a cache node forwards load downstream,
+    // only cache misses propagate (the cache absorbs most reads)
+    const outboundLoad = isCacheNode ? load * (1 - CACHE_HIT_RATE) : load;
+
+    const perChildLoad = outboundLoad / downstream.length;
+
+    // Additional sibling model: if this node fans out to both cache + DB,
+    // DB only gets cache-miss share
+    const downstreamNodes = downstream.map((id) =>
+      nodes.find((n) => n.id === id)
+    );
+    const hasCacheChild = downstreamNodes.some(
+      (n) => n?.data.typeId === "redis-cache"
+    );
+    const dbChildIds = new Set(
+      downstreamNodes
+        .filter(
+          (n) =>
+            n?.data.typeId === "postgresql" || n?.data.typeId === "mongodb"
+        )
+        .map((n) => n!.id)
+    );
+
     for (const childId of downstream) {
+      let childLoad = perChildLoad;
+
+      // If there's a cache sibling, DB only gets cache misses
+      if (hasCacheChild && dbChildIds.has(childId)) {
+        childLoad = perChildLoad * (1 - CACHE_HIT_RATE);
+      }
+
       const currentLoad = loadMap.get(childId) || 0;
-      loadMap.set(childId, currentLoad + perChildLoad);
-      queue.push({ nodeId: childId, load: perChildLoad });
+      loadMap.set(childId, currentLoad + childLoad);
+      queue.push({ nodeId: childId, load: childLoad });
     }
   }
 
@@ -218,16 +257,35 @@ function simulateCacheStampede(
     };
   }
 
-  // Simulate 2x load as if cache missed
-  const rps = baseRPS(constraints) * 2;
+  // If any cache node has TTL jitter enabled, the stampede is mitigated
+  const hasTtlJitter = cacheNodes.some(
+    (n) => n.data.config.ttlJitter === true
+  );
+
+  if (hasTtlJitter) {
+    // TTL jitter prevents simultaneous expiry — stampede is mitigated
+    const rps = baseRPS(constraints);
+    const loadMap = propagateLoad(rps, nodes, edges);
+    const affectedNodes = buildNodeStates(loadMap, nodes);
+    return {
+      scenario,
+      passed: true,
+      affectedNodes,
+      description:
+        "TTL jitter prevents simultaneous cache expiry — stampede mitigated",
+    };
+  }
+
+  // No jitter: simulate stampede with 1.5x base load, DB gets extra pressure
+  const rps = baseRPS(constraints) * 1.5;
   const loadMap = propagateLoad(rps, nodes, edges);
 
-  // DB nodes get extra pressure during stampede
+  // DB nodes get extra pressure during stampede (1.5x on top)
   const dbTypes = new Set(["postgresql", "mongodb"]);
   for (const node of nodes) {
     if (dbTypes.has(node.data.typeId)) {
       const currentLoad = loadMap.get(node.id) || 0;
-      loadMap.set(node.id, currentLoad * 2); // Double the DB load during stampede
+      loadMap.set(node.id, currentLoad * 1.5);
     }
   }
 
@@ -240,7 +298,7 @@ function simulateCacheStampede(
     affectedNodes,
     description: passed
       ? "System handles cache stampede gracefully"
-      : "Database overwhelmed during cache stampede",
+      : "Database overwhelmed during cache stampede — consider enabling TTL jitter",
   };
 }
 

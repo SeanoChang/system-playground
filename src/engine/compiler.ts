@@ -110,9 +110,16 @@ export function compile(
   // Phase 3: Rubric evaluation
   const rubricResults = evaluateRubric(challenge.rubric, nodes, edges);
 
-  // Calculate scores
-  const totalScore = rubricResults.reduce((sum, r) => sum + r.earnedPoints, 0);
-  const maxScore = rubricResults.reduce((sum, r) => sum + r.item.points, 0);
+  // Calculate scores — rubric + scenario bonus
+  const rubricEarned = rubricResults.reduce((sum, r) => sum + r.earnedPoints, 0);
+  const maxRubricScore = rubricResults.reduce((sum, r) => sum + r.item.points, 0);
+
+  const scenarioBonusPerPass = Math.floor(maxRubricScore * 0.1);
+  const scenarioBonusMax = scenarioBonusPerPass * scenarioResults.length;
+  const scenarioBonusEarned = scenarioResults.filter((r) => r.passed).length * scenarioBonusPerPass;
+
+  const totalScore = rubricEarned + scenarioBonusEarned;
+  const maxScore = maxRubricScore + scenarioBonusMax;
 
   // Merge node states from all scenarios
   const scenarioStates = scenarioResults.map((r) => r.affectedNodes);

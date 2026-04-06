@@ -8,36 +8,40 @@ import type { ChallengeSolution } from "@/engine/types";
  * - ~160px vertical spacing between nodes in the same tier
  * - ALL edges flow from lower-X node to higher-X node (left-to-right)
  *
+ * Connection pattern: CDN → LB → API Servers → Cache/Queue/Storage → Workers → DB
+ *
+ * All Redis nodes enable sentinel + ttlJitter for HA and cache stampede mitigation.
+ *
  * Throughput math (base RPS = DAU × 10 / 86400):
- * - URL Shortener: ~11,574 base, spike 10x = ~115K
- * - Chat System: ~5,787 base, spike 5x = ~29K
- * - News Feed: ~23,148 base, spike 20x = ~463K
- * - Rate Limiter: ~57,870 base (500M req/day), spike 5x = ~289K
- * - Notification System: ~1,157 base, spike 10x = ~12K
- * - Video Streaming: ~5,787 base, spike 20x = ~116K
- * - Ride Sharing: ~2,315 base, spike 10x = ~23K
- * - E-Commerce: ~11,574 base, spike 50x = ~579K
+ * - URL Shortener: 100M DAU → ~11,574 base, spike 10x = ~115K
+ * - Chat System: 50M DAU → ~5,787 base, spike 5x = ~29K
+ * - News Feed: 200M DAU → ~23,148 base, spike 10x = ~231K
+ * - Rate Limiter: 50M DAU (500M req/day ÷ 10) → ~5,787 base, spike 5x = ~29K
+ * - Notification System: 10M DAU → ~1,157 base, spike 10x = ~12K
+ * - Video Streaming: 50M DAU → ~5,787 base, spike 20x = ~116K
+ * - Ride Sharing: 20M DAU → ~2,315 base, spike 10x = ~23K
+ * - E-Commerce: 100M DAU → ~11,574 base, spike 20x = ~231K
  */
 
 export const SOLUTIONS: Record<string, ChallengeSolution> = {
   "url-shortener": {
     nodes: [
-      // 0: CDN
-      { typeId: "cdn", x: 60, y: 0, config: { cacheTTL: 3600, regions: 5 } },
+      // 0: CDN — redirect caching at edge
+      { typeId: "cdn", x: 60, y: 80, config: { cacheTTL: 3600, regions: 5 } },
       // 1: Load Balancer
-      { typeId: "load-balancer", x: 60, y: 160, config: { algorithm: "round-robin", layer: "L7", healthCheckInterval: 10 } },
-      // 2: API Servers — 10 replicas at 15K each = 150K capacity (handles 10x spike)
-      { typeId: "api-server", x: 380, y: 80, config: { replicas: 10, stateless: true, throughput: 15000 } },
-      // 3: Redis Cache — sentinel HA, 64GB for URL mappings
-      { typeId: "redis-cache", x: 700, y: 80, config: { evictionPolicy: "lru", ttl: 3600, memory: 64, sentinel: true, persistence: "aof" } },
-      // 4: PostgreSQL — 3 read replicas
-      { typeId: "postgresql", x: 1020, y: 80, config: { readReplicas: 3, sharding: false, storage: 500, maxConnections: 2000, replicationMode: "async" } },
+      { typeId: "load-balancer", x: 380, y: 80, config: { algorithm: "round-robin", layer: "L7", healthCheckInterval: 10 } },
+      // 2: API Servers — 8 replicas × 15K = 120K capacity (handles 10x spike of 115K)
+      { typeId: "api-server", x: 700, y: 80, config: { replicas: 8, stateless: true, throughput: 15000 } },
+      // 3: Redis Cache — sentinel HA + TTL jitter, 64GB for URL mappings
+      { typeId: "redis-cache", x: 1020, y: 0, config: { evictionPolicy: "lru", ttl: 3600, memory: 64, sentinel: true, ttlJitter: true, persistence: "aof" } },
+      // 4: PostgreSQL — 3 read replicas for URL storage
+      { typeId: "postgresql", x: 1340, y: 80, config: { readReplicas: 3, sharding: false, storage: 500, maxConnections: 2000, replicationMode: "async" } },
     ],
     edges: [
-      { from: 0, to: 2 },
-      { from: 1, to: 2 },
-      { from: 2, to: 3 },
-      { from: 3, to: 4 },
+      { from: 0, to: 1 }, // CDN → LB
+      { from: 1, to: 2 }, // LB → API
+      { from: 2, to: 3 }, // API → Cache
+      { from: 3, to: 4 }, // Cache → DB
     ],
   },
 
@@ -45,56 +49,65 @@ export const SOLUTIONS: Record<string, ChallengeSolution> = {
     nodes: [
       // 0: Load Balancer
       { typeId: "load-balancer", x: 60, y: 120, config: { algorithm: "least-connections", layer: "L7", healthCheckInterval: 10 } },
-      // 1: API Servers — 8 replicas at 5K = 40K capacity
+      // 1: API Servers — 8 replicas × 5K = 40K capacity (handles 5x spike of 29K)
       { typeId: "api-server", x: 380, y: 120, config: { replicas: 8, stateless: true, throughput: 5000 } },
       // 2: Redis — presence + recent messages
-      { typeId: "redis-cache", x: 700, y: 0, config: { evictionPolicy: "lru", ttl: 1800, memory: 32, sentinel: true, persistence: "aof" } },
-      // 3: Message Queue — Kafka with 12 partitions (clustered = not SPOF)
+      { typeId: "redis-cache", x: 700, y: 0, config: { evictionPolicy: "lru", ttl: 1800, memory: 32, sentinel: true, ttlJitter: true, persistence: "aof" } },
+      // 3: Message Queue — Kafka with 12 partitions
       { typeId: "message-queue", x: 700, y: 240, config: { queueType: "kafka", partitions: 12, retentionHours: 168 } },
-      // 4: Workers — fanout
-      { typeId: "worker", x: 1020, y: 240, config: { replicas: 6, concurrency: 20, retryPolicy: "exponential" } },
-      // 5: MongoDB — replica set
+      // 4: Workers — 30 replicas × 500 = 15K capacity (handles message fanout)
+      { typeId: "worker", x: 1020, y: 240, config: { replicas: 30, concurrency: 20, retryPolicy: "exponential" } },
+      // 5: MongoDB — replica set for message storage
       { typeId: "mongodb", x: 1340, y: 120, config: { replicaSetSize: 3, sharding: true, consistencyLevel: "eventual" } },
     ],
     edges: [
-      { from: 0, to: 1 },
-      { from: 1, to: 2 },
-      { from: 1, to: 3 },
-      { from: 3, to: 4 },
-      { from: 2, to: 5 },
-      { from: 4, to: 5 },
+      { from: 0, to: 1 }, // LB → API
+      { from: 1, to: 2 }, // API → Cache
+      { from: 1, to: 3 }, // API → Queue
+      { from: 3, to: 4 }, // Queue → Workers
+      { from: 2, to: 5 }, // Cache → DB
+      { from: 4, to: 5 }, // Workers → DB
     ],
   },
 
   "news-feed": {
     nodes: [
-      // 0: CDN
-      { typeId: "cdn", x: 60, y: 0, config: { cacheTTL: 86400, regions: 10 } },
-      // 1: Load Balancer
-      { typeId: "load-balancer", x: 60, y: 160, config: { algorithm: "round-robin", layer: "L7", healthCheckInterval: 10 } },
-      // 2: API Servers — 20 replicas at 30K = 600K capacity (handles 20x spike)
-      { typeId: "api-server", x: 380, y: 80, config: { replicas: 20, stateless: true, throughput: 30000 } },
-      // 3: Redis — feed cache
-      { typeId: "redis-cache", x: 700, y: -80, config: { evictionPolicy: "lfu", ttl: 600, memory: 256, sentinel: true, persistence: "none" } },
-      // 4: Message Queue — fanout pipeline
-      { typeId: "message-queue", x: 700, y: 80, config: { queueType: "kafka", partitions: 24, retentionHours: 72 } },
-      // 5: Blob Storage
-      { typeId: "blob-storage", x: 700, y: 240, config: { redundancy: "standard", maxObjectSizeMB: 500, accessPattern: "standard" } },
-      // 6: Workers — feed generation
-      { typeId: "worker", x: 1020, y: 80, config: { replicas: 12, concurrency: 50, retryPolicy: "exponential" } },
-      // 7: PostgreSQL — post storage
-      { typeId: "postgresql", x: 1340, y: 0, config: { readReplicas: 4, sharding: true, storage: 2000, maxConnections: 5000, replicationMode: "async" } },
+      // 0: CDN — media delivery at edge
+      { typeId: "cdn", x: 60, y: 80, config: { cacheTTL: 86400, regions: 10 } },
+      // 1: Load Balancer 1 — HA pair for feed API
+      { typeId: "load-balancer", x: 380, y: 0, config: { algorithm: "round-robin", layer: "L7", healthCheckInterval: 10 } },
+      // 2: Load Balancer 2 — second LB for capacity
+      { typeId: "load-balancer", x: 380, y: 160, config: { algorithm: "round-robin", layer: "L7", healthCheckInterval: 10 } },
+      // 3: API Servers — 20 replicas × 30K = 600K capacity (handles 10x spike of 231K)
+      { typeId: "api-server", x: 700, y: 80, config: { replicas: 20, stateless: true, throughput: 30000 } },
+      // 4: Redis Cache 1 — feed cache shard (handles half the cache load)
+      { typeId: "redis-cache", x: 1020, y: 0, config: { evictionPolicy: "lfu", ttl: 600, memory: 128, sentinel: true, ttlJitter: true, persistence: "none" } },
+      // 5: Redis Cache 2 — feed cache shard (handles other half)
+      { typeId: "redis-cache", x: 1020, y: 160, config: { evictionPolicy: "lfu", ttl: 600, memory: 128, sentinel: true, ttlJitter: true, persistence: "none" } },
+      // 6: Message Queue — fanout pipeline
+      { typeId: "message-queue", x: 1340, y: 0, config: { queueType: "kafka", partitions: 24, retentionHours: 72 } },
+      // 7: Blob Storage — media files (written by workers)
+      { typeId: "blob-storage", x: 1660, y: 320, config: { redundancy: "standard", maxObjectSizeMB: 500, accessPattern: "standard" } },
+      // 8: Workers — feed generation, 50 replicas × 500 = 25K capacity
+      { typeId: "worker", x: 1660, y: 80, config: { replicas: 50, concurrency: 50, retryPolicy: "exponential" } },
+      // 9: PostgreSQL — post storage
+      { typeId: "postgresql", x: 1660, y: -80, config: { readReplicas: 5, sharding: true, storage: 2000, maxConnections: 5000, replicationMode: "async" } },
     ],
     edges: [
-      { from: 0, to: 2 },
-      { from: 1, to: 2 },
-      { from: 2, to: 3 },
-      { from: 2, to: 4 },
-      { from: 2, to: 5 },
-      { from: 4, to: 6 },
-      { from: 6, to: 3 },  // Workers → Cache (pre-compute feeds) — needed for hasPath rubric
-      { from: 6, to: 7 },
-      { from: 3, to: 7 },
+      { from: 0, to: 1 },  // CDN → LB1
+      { from: 0, to: 2 },  // CDN → LB2
+      { from: 1, to: 3 },  // LB1 → API
+      { from: 2, to: 3 },  // LB2 → API
+      { from: 3, to: 4 },  // API → Cache1
+      { from: 3, to: 5 },  // API → Cache2
+      { from: 4, to: 6 },  // Cache1 → Queue
+      { from: 5, to: 6 },  // Cache2 → Queue
+      { from: 4, to: 9 },  // Cache1 → DB
+      { from: 5, to: 9 },  // Cache2 → DB
+      { from: 6, to: 8 },  // Queue → Workers
+      { from: 8, to: 4 },  // Workers → Cache1 (pre-compute feeds)
+      { from: 8, to: 7 },  // Workers → Blob
+      { from: 8, to: 9 },  // Workers → DB
     ],
   },
 
@@ -102,21 +115,21 @@ export const SOLUTIONS: Record<string, ChallengeSolution> = {
     nodes: [
       // 0: Load Balancer
       { typeId: "load-balancer", x: 60, y: 80, config: { algorithm: "round-robin", layer: "L7", healthCheckInterval: 10 } },
-      // 1: API Gateway — rate limiting
+      // 1: API Gateway — rate limiting enforcement
       { typeId: "api-gateway", x: 380, y: 80, config: { rateLimit: 500000, authEnabled: true } },
       // 2: Redis — token bucket counters
-      { typeId: "redis-cache", x: 700, y: 0, config: { evictionPolicy: "ttl", ttl: 60, memory: 32, sentinel: true, persistence: "none" } },
-      // 3: API Servers — 10 replicas at 30K = 300K capacity
-      { typeId: "api-server", x: 700, y: 160, config: { replicas: 10, stateless: true, throughput: 30000 } },
-      // 4: PostgreSQL
-      { typeId: "postgresql", x: 1020, y: 80, config: { readReplicas: 2, sharding: false, storage: 200, maxConnections: 2000, replicationMode: "async" } },
+      { typeId: "redis-cache", x: 700, y: 0, config: { evictionPolicy: "ttl", ttl: 60, memory: 32, sentinel: true, ttlJitter: true, persistence: "none" } },
+      // 3: API Servers — 6 replicas × 5K = 30K capacity (handles 5x spike of 29K)
+      { typeId: "api-server", x: 700, y: 160, config: { replicas: 6, stateless: true, throughput: 5000 } },
+      // 4: PostgreSQL — rate limit rules and analytics (4 replicas = 20K capacity)
+      { typeId: "postgresql", x: 1020, y: 80, config: { readReplicas: 3, sharding: false, storage: 200, maxConnections: 2000, replicationMode: "async" } },
     ],
     edges: [
-      { from: 0, to: 1 },
-      { from: 1, to: 2 },
-      { from: 1, to: 3 },
-      { from: 3, to: 4 },
-      { from: 2, to: 4 },
+      { from: 0, to: 1 }, // LB → Gateway
+      { from: 1, to: 2 }, // Gateway → Redis
+      { from: 1, to: 3 }, // Gateway → API Servers
+      { from: 3, to: 4 }, // API → DB
+      { from: 2, to: 4 }, // Redis → DB
     ],
   },
 
@@ -124,56 +137,55 @@ export const SOLUTIONS: Record<string, ChallengeSolution> = {
     nodes: [
       // 0: Load Balancer
       { typeId: "load-balancer", x: 60, y: 120, config: { algorithm: "round-robin", layer: "L7", healthCheckInterval: 10 } },
-      // 1: API Servers — 4 replicas at 5K = 20K capacity
+      // 1: API Servers — 4 replicas × 5K = 20K capacity (handles 10x spike of 12K)
       { typeId: "api-server", x: 380, y: 120, config: { replicas: 4, stateless: true, throughput: 5000 } },
       // 2: Redis — user preferences cache
-      { typeId: "redis-cache", x: 700, y: 0, config: { evictionPolicy: "lru", ttl: 3600, memory: 16, sentinel: true, persistence: "aof" } },
+      { typeId: "redis-cache", x: 700, y: 0, config: { evictionPolicy: "lru", ttl: 3600, memory: 16, sentinel: true, ttlJitter: true, persistence: "aof" } },
       // 3: Message Queue — notification pipeline
       { typeId: "message-queue", x: 700, y: 240, config: { queueType: "kafka", partitions: 16, retentionHours: 72 } },
-      // 4: Workers — push/email/SMS delivery
-      { typeId: "worker", x: 1020, y: 240, config: { replicas: 8, concurrency: 30, retryPolicy: "exponential" } },
+      // 4: Workers — 12 replicas × 500 = 6K capacity (handles delivery load)
+      { typeId: "worker", x: 1020, y: 240, config: { replicas: 12, concurrency: 30, retryPolicy: "exponential" } },
       // 5: PostgreSQL — notification log
       { typeId: "postgresql", x: 1340, y: 120, config: { readReplicas: 2, sharding: false, storage: 500, maxConnections: 2000, replicationMode: "async" } },
     ],
     edges: [
-      { from: 0, to: 1 },
-      { from: 1, to: 2 },
-      { from: 1, to: 3 },
-      { from: 3, to: 4 },
-      { from: 2, to: 5 },
-      { from: 4, to: 5 },
+      { from: 0, to: 1 }, // LB → API
+      { from: 1, to: 2 }, // API → Cache
+      { from: 1, to: 3 }, // API → Queue
+      { from: 3, to: 4 }, // Queue → Workers
+      { from: 2, to: 5 }, // Cache → DB
+      { from: 4, to: 5 }, // Workers → DB
     ],
   },
 
   "video-streaming": {
     nodes: [
-      // 0: CDN
-      { typeId: "cdn", x: 60, y: 0, config: { cacheTTL: 86400, regions: 12 } },
+      // 0: CDN — video delivery at edge
+      { typeId: "cdn", x: 60, y: 80, config: { cacheTTL: 86400, regions: 12 } },
       // 1: Load Balancer
-      { typeId: "load-balancer", x: 60, y: 160, config: { algorithm: "round-robin", layer: "L7", healthCheckInterval: 10 } },
-      // 2: API Servers — 12 replicas at 12K = 144K capacity
-      { typeId: "api-server", x: 380, y: 80, config: { replicas: 12, stateless: true, throughput: 12000 } },
+      { typeId: "load-balancer", x: 380, y: 80, config: { algorithm: "round-robin", layer: "L7", healthCheckInterval: 10 } },
+      // 2: API Servers — 10 replicas × 12K = 120K capacity (handles 20x spike of 116K)
+      { typeId: "api-server", x: 700, y: 80, config: { replicas: 10, stateless: true, throughput: 12000 } },
       // 3: Redis — video metadata cache
-      { typeId: "redis-cache", x: 700, y: -80, config: { evictionPolicy: "lfu", ttl: 1800, memory: 64, sentinel: true, persistence: "none" } },
+      { typeId: "redis-cache", x: 1020, y: -40, config: { evictionPolicy: "lfu", ttl: 1800, memory: 64, sentinel: true, ttlJitter: true, persistence: "none" } },
       // 4: Message Queue — transcode pipeline
-      { typeId: "message-queue", x: 700, y: 80, config: { queueType: "kafka", partitions: 20, retentionHours: 168 } },
-      // 5: Blob Storage — video files
-      { typeId: "blob-storage", x: 700, y: 240, config: { redundancy: "standard", maxObjectSizeMB: 5000, accessPattern: "standard" } },
-      // 6: Workers — transcoding
-      { typeId: "worker", x: 1020, y: 80, config: { replicas: 10, concurrency: 4, retryPolicy: "exponential" } },
-      // 7: PostgreSQL — metadata
-      { typeId: "postgresql", x: 1340, y: 0, config: { readReplicas: 3, sharding: true, storage: 2000, maxConnections: 5000, replicationMode: "async" } },
+      { typeId: "message-queue", x: 1020, y: 160, config: { queueType: "kafka", partitions: 20, retentionHours: 168 } },
+      // 5: Workers — transcoding, 120 replicas × 500 = 60K capacity
+      { typeId: "worker", x: 1340, y: 160, config: { replicas: 120, concurrency: 4, retryPolicy: "exponential" } },
+      // 6: Blob Storage — video files (written by workers)
+      { typeId: "blob-storage", x: 1660, y: 240, config: { redundancy: "standard", maxObjectSizeMB: 5000, accessPattern: "standard" } },
+      // 7: PostgreSQL — metadata (8 effective replicas = 40K capacity)
+      { typeId: "postgresql", x: 1660, y: 0, config: { readReplicas: 7, sharding: true, storage: 2000, maxConnections: 5000, replicationMode: "async" } },
     ],
     edges: [
-      { from: 0, to: 2 },
-      { from: 1, to: 2 },
-      { from: 2, to: 3 },
-      { from: 2, to: 4 },
-      { from: 2, to: 5 },
-      { from: 4, to: 6 },
-      { from: 6, to: 5 },
-      { from: 3, to: 7 },
-      { from: 6, to: 7 },
+      { from: 0, to: 1 }, // CDN → LB
+      { from: 1, to: 2 }, // LB → API
+      { from: 2, to: 3 }, // API → Cache (metadata reads)
+      { from: 2, to: 4 }, // API → Queue (upload/transcode jobs)
+      { from: 4, to: 5 }, // Queue → Workers
+      { from: 5, to: 6 }, // Workers → Blob (store transcoded files)
+      { from: 5, to: 7 }, // Workers → DB (update metadata)
+      { from: 3, to: 7 }, // Cache → DB (cache miss reads)
     ],
   },
 
@@ -181,52 +193,61 @@ export const SOLUTIONS: Record<string, ChallengeSolution> = {
     nodes: [
       // 0: Load Balancer
       { typeId: "load-balancer", x: 60, y: 120, config: { algorithm: "least-connections", layer: "L7", healthCheckInterval: 5 } },
-      // 1: API Servers — 6 replicas at 8K = 48K capacity
-      { typeId: "api-server", x: 380, y: 120, config: { replicas: 6, stateless: true, throughput: 8000 } },
+      // 1: API Servers — 6 replicas × 5K = 30K capacity (handles 10x spike of 23K)
+      { typeId: "api-server", x: 380, y: 120, config: { replicas: 6, stateless: true, throughput: 5000 } },
       // 2: Redis — geospatial location cache
-      { typeId: "redis-cache", x: 700, y: 0, config: { evictionPolicy: "lru", ttl: 30, memory: 32, sentinel: true, persistence: "none" } },
+      { typeId: "redis-cache", x: 700, y: 0, config: { evictionPolicy: "lru", ttl: 30, memory: 32, sentinel: true, ttlJitter: true, persistence: "none" } },
       // 3: Message Queue — ride requests + location updates
       { typeId: "message-queue", x: 700, y: 240, config: { queueType: "kafka", partitions: 16, retentionHours: 24 } },
-      // 4: Workers — matching engine
-      { typeId: "worker", x: 1020, y: 240, config: { replicas: 8, concurrency: 20, retryPolicy: "exponential" } },
+      // 4: Workers — matching engine, 24 replicas × 500 = 12K capacity
+      { typeId: "worker", x: 1020, y: 240, config: { replicas: 24, concurrency: 20, retryPolicy: "exponential" } },
       // 5: PostgreSQL — ride history, payments
       { typeId: "postgresql", x: 1340, y: 120, config: { readReplicas: 3, sharding: true, storage: 1000, maxConnections: 3000, replicationMode: "async" } },
     ],
     edges: [
-      { from: 0, to: 1 },
-      { from: 1, to: 2 },
-      { from: 1, to: 3 },
-      { from: 3, to: 4 },
-      { from: 2, to: 5 },
-      { from: 4, to: 5 },
+      { from: 0, to: 1 }, // LB → API
+      { from: 1, to: 2 }, // API → Cache
+      { from: 1, to: 3 }, // API → Queue
+      { from: 3, to: 4 }, // Queue → Workers
+      { from: 2, to: 5 }, // Cache → DB
+      { from: 4, to: 5 }, // Workers → DB
     ],
   },
 
   "e-commerce": {
     nodes: [
-      // 0: CDN
-      { typeId: "cdn", x: 60, y: 0, config: { cacheTTL: 86400, regions: 10 } },
-      // 1: Load Balancer
-      { typeId: "load-balancer", x: 60, y: 160, config: { algorithm: "round-robin", layer: "L7", healthCheckInterval: 10 } },
-      // 2: API Servers — 20 replicas at 30K = 600K capacity (handles 50x spike)
-      { typeId: "api-server", x: 380, y: 80, config: { replicas: 20, stateless: true, throughput: 30000 } },
-      // 3: Redis — catalog/session cache
-      { typeId: "redis-cache", x: 700, y: -40, config: { evictionPolicy: "lfu", ttl: 300, memory: 128, sentinel: true, persistence: "aof" } },
-      // 4: Message Queue — order pipeline
-      { typeId: "message-queue", x: 700, y: 200, config: { queueType: "kafka", partitions: 16, retentionHours: 168 } },
-      // 5: Workers — order processing
-      { typeId: "worker", x: 1020, y: 200, config: { replicas: 10, concurrency: 20, retryPolicy: "exponential" } },
-      // 6: PostgreSQL — products, orders, inventory
-      { typeId: "postgresql", x: 1340, y: 80, config: { readReplicas: 4, sharding: true, storage: 2000, maxConnections: 5000, replicationMode: "async" } },
+      // 0: CDN — static assets and product images
+      { typeId: "cdn", x: 60, y: 80, config: { cacheTTL: 86400, regions: 10 } },
+      // 1: Load Balancer 1
+      { typeId: "load-balancer", x: 380, y: 0, config: { algorithm: "round-robin", layer: "L7", healthCheckInterval: 10 } },
+      // 2: Load Balancer 2 — second LB for flash sale capacity
+      { typeId: "load-balancer", x: 380, y: 160, config: { algorithm: "round-robin", layer: "L7", healthCheckInterval: 10 } },
+      // 3: API Servers — 20 replicas × 15K = 300K capacity (handles 20x spike of 231K)
+      { typeId: "api-server", x: 700, y: 80, config: { replicas: 20, stateless: true, throughput: 15000 } },
+      // 4: Redis Cache 1 — catalog cache shard
+      { typeId: "redis-cache", x: 1020, y: 0, config: { evictionPolicy: "lfu", ttl: 300, memory: 64, sentinel: true, ttlJitter: true, persistence: "aof" } },
+      // 5: Redis Cache 2 — session cache shard
+      { typeId: "redis-cache", x: 1020, y: 160, config: { evictionPolicy: "lfu", ttl: 300, memory: 64, sentinel: true, ttlJitter: true, persistence: "aof" } },
+      // 6: Message Queue — order pipeline
+      { typeId: "message-queue", x: 1340, y: 160, config: { queueType: "kafka", partitions: 16, retentionHours: 168 } },
+      // 7: Workers — order processing, 50 replicas × 500 = 25K capacity
+      { typeId: "worker", x: 1660, y: 160, config: { replicas: 50, concurrency: 20, retryPolicy: "exponential" } },
+      // 8: PostgreSQL — products, orders, inventory
+      { typeId: "postgresql", x: 1660, y: 0, config: { readReplicas: 5, sharding: true, storage: 2000, maxConnections: 5000, replicationMode: "async" } },
     ],
     edges: [
-      { from: 0, to: 2 },
-      { from: 1, to: 2 },
-      { from: 2, to: 3 },
-      { from: 2, to: 4 },
-      { from: 4, to: 5 },
-      { from: 3, to: 6 },
-      { from: 5, to: 6 },
+      { from: 0, to: 1 },  // CDN → LB1
+      { from: 0, to: 2 },  // CDN → LB2
+      { from: 1, to: 3 },  // LB1 → API
+      { from: 2, to: 3 },  // LB2 → API
+      { from: 3, to: 4 },  // API → Cache1
+      { from: 3, to: 5 },  // API → Cache2
+      { from: 4, to: 6 },  // Cache1 → Queue
+      { from: 5, to: 6 },  // Cache2 → Queue
+      { from: 4, to: 8 },  // Cache1 → DB
+      { from: 5, to: 8 },  // Cache2 → DB
+      { from: 6, to: 7 },  // Queue → Workers
+      { from: 7, to: 8 },  // Workers → DB
     ],
   },
 };
