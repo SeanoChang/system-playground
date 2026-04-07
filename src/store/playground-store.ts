@@ -213,6 +213,11 @@ export const usePlaygroundStore = create<PlaygroundState>((set, get) => ({
   },
 
   updateNodeConfig: (nodeId, key, value) => {
+    // Only push history if the value actually changed (avoids flooding on rapid stepper clicks)
+    const currentNode = get().nodes.find((n) => n.id === nodeId);
+    if (currentNode && currentNode.data.config[key] !== value) {
+      get()._pushHistory();
+    }
     set({
       nodes: get().nodes.map((n) =>
         n.id === nodeId

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   ReactFlow,
   Background,
@@ -202,8 +202,6 @@ export function PlaygroundCanvas() {
     setSelectedNode(null);
   }, [setSelectedNode]);
 
-  const proOptions = useMemo(() => ({ hideAttribution: true }), []);
-
   return (
     <div
       className="flex-1 h-full outline-none relative"
@@ -225,7 +223,6 @@ export function PlaygroundCanvas() {
         snapGrid={[20, 20]}
         fitView
         onPaneClick={handlePaneClick}
-        proOptions={proOptions}
         selectionOnDrag
         panOnDrag={[1]}
         selectionMode={SelectionMode.Partial}

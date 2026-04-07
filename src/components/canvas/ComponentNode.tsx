@@ -2,7 +2,7 @@
 
 import { memo, useMemo } from "react";
 import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
-import { AnimatePresence } from "framer-motion";
+
 import type { ComponentNodeData, NodeHealth, ConfigField, NumberField, SelectField } from "@/engine/types";
 import { COMPONENT_MAP } from "@/data/components";
 import { usePlaygroundStore } from "@/store/playground-store";
@@ -365,34 +365,32 @@ function ComponentNodeInner({ id, data }: NodeProps<Node<ComponentNodeData>>) {
       )}
 
       {/* Expanded config panel */}
-      <AnimatePresence initial={false}>
-        {isExpanded && (
-          <div className="overflow-hidden">
-            <div className="px-2.5 pb-2 pt-1">
-              {Array.from(fieldsBySection.entries()).map(([section, fields]) => (
-                <div key={section} className="mt-1.5 first:mt-0.5">
-                  {/* Section header */}
-                  <div
-                    className="text-[9px] font-semibold uppercase tracking-wider mb-0.5 pb-0.5 text-[var(--text-disabled)] border-b border-[var(--border-subtle)]"
-                  >
-                    {section}
-                  </div>
-
-                  {/* Fields */}
-                  {fields.map((field) => (
-                    <ConfigFieldRow
-                      key={field.key}
-                      field={field}
-                      value={data.config[field.key] ?? field.default}
-                      onChange={(value) => updateNodeConfig(id, field.key, value)}
-                    />
-                  ))}
+      {isExpanded && (
+        <div className="overflow-hidden">
+          <div className="px-2.5 pb-2 pt-1">
+            {Array.from(fieldsBySection.entries()).map(([section, fields]) => (
+              <div key={section} className="mt-1.5 first:mt-0.5">
+                {/* Section header */}
+                <div
+                  className="text-[9px] font-semibold uppercase tracking-wider mb-0.5 pb-0.5 text-[var(--text-disabled)] border-b border-[var(--border-subtle)]"
+                >
+                  {section}
                 </div>
-              ))}
-            </div>
+
+                {/* Fields */}
+                {fields.map((field) => (
+                  <ConfigFieldRow
+                    key={field.key}
+                    field={field}
+                    value={data.config[field.key] ?? field.default}
+                    onChange={(value) => updateNodeConfig(id, field.key, value)}
+                  />
+                ))}
+              </div>
+            ))}
           </div>
-        )}
-      </AnimatePresence>
+        </div>
+      )}
     </div>
   );
 }
